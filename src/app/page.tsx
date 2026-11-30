@@ -167,7 +167,7 @@ export default function Home() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-5 py-6 text-2xl sm:px-8">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-5 py-6 text-2xl text-stone-900 sm:px-8">
       <header className="flex items-baseline justify-between gap-4 border-b-2 border-stone-300 pb-4">
         <div>
           <h1 className="text-4xl font-extrabold tracking-tight text-teal-800">हाल <span className="text-stone-500">· Haal</span></h1>
@@ -212,7 +212,7 @@ export default function Home() {
             onChange={(e) => onStoryChange(e.target.value)}
             rows={7}
             placeholder="यहाँ आपकी बात दिखेगी…"
-            className="w-full rounded-2xl border-4 border-teal-700 bg-white p-5 text-3xl leading-snug shadow-inner outline-none placeholder:text-stone-400 focus:border-teal-600 focus:ring-8 focus:ring-teal-200 read-only:border-stone-300 read-only:bg-stone-100"
+            className="w-full rounded-2xl border-4 border-teal-700 bg-white p-5 text-stone-900 text-3xl leading-snug shadow-inner outline-none placeholder:text-stone-500 focus:border-teal-600 focus:ring-8 focus:ring-teal-200 read-only:border-stone-300 read-only:bg-stone-100"
           />
           <button onClick={() => { clearTimeout(settleTimer.current); submitStory(story); }} className="self-end rounded-2xl bg-teal-700 px-8 py-4 font-bold text-white shadow-md transition hover:bg-teal-800 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-teal-300">
             हो गया · Done
@@ -240,7 +240,7 @@ export default function Home() {
             value={answer}
             onChange={(e) => onAnswerChange(e.target.value)}
             rows={2}
-            className="w-full rounded-2xl border-4 border-teal-700 bg-white p-5 text-3xl shadow-inner outline-none focus:ring-8 focus:ring-teal-200 read-only:border-stone-300 read-only:bg-stone-100"
+            className="w-full rounded-2xl border-4 border-teal-700 bg-white p-5 text-stone-900 text-3xl shadow-inner outline-none focus:ring-8 focus:ring-teal-200 read-only:border-stone-300 read-only:bg-stone-100"
           />
         </>
       )}
@@ -256,8 +256,8 @@ export default function Home() {
             </p>
           )}
           <p className="font-bold">Summary unavailable — patient&apos;s own words:</p>
-          <p className="whitespace-pre-wrap rounded-2xl border-2 border-stone-300 bg-white p-5 text-3xl leading-snug shadow-sm">{story}</p>
-          {answer && <p className="rounded-2xl border-2 border-stone-300 bg-white p-5 text-3xl shadow-sm">Correction: {answer}</p>}
+          <p className="whitespace-pre-wrap rounded-2xl border-2 border-stone-300 bg-white p-5 text-stone-900 text-3xl leading-snug shadow-sm">{story}</p>
+          {answer && <p className="rounded-2xl border-2 border-stone-300 bg-white p-5 text-stone-900 text-3xl shadow-sm">Correction: {answer}</p>}
           <button onClick={() => submitStory(story)} className="self-start rounded-2xl bg-teal-700 px-8 py-4 font-bold text-white shadow-md transition hover:bg-teal-800 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-teal-300">
             दोबारा कोशिश · Try again
           </button>
@@ -270,7 +270,7 @@ export default function Home() {
         </button>
       )}
 
-      <footer className="mt-auto border-t border-stone-300 pt-3 text-base text-stone-500">Haal does not diagnose or give medical advice.</footer>
+      <footer className="mt-auto border-t border-stone-300 pt-3 text-base text-stone-600">Haal does not diagnose or give medical advice.</footer>
     </main>
   );
 }
@@ -284,7 +284,7 @@ function Steps({ phase }: { phase: Phase }) {
     <ol aria-label="Progress" className="flex shrink-0 gap-1.5 text-sm">
       {STEPS.map((s, i) => (
         <li key={s} aria-current={i === at ? 'step' : undefined}
-          className={`rounded-full px-3 py-1 font-semibold ${i === at ? 'bg-teal-700 text-white' : i < at ? 'bg-teal-100 text-teal-900' : 'bg-stone-200 text-stone-500'}`}>
+          className={`rounded-full px-3 py-1 font-semibold ${i === at ? 'bg-teal-700 text-white' : i < at ? 'bg-teal-100 text-teal-900' : 'bg-stone-200 text-stone-700'}`}>
           {s}
         </li>
       ))}
@@ -321,7 +321,7 @@ function DoctorCard({ card }: { card: Card }) {
     ['Patient asks', card.questionsForDoctor.length ? <ol className="list-decimal pl-6">{card.questionsForDoctor.map((q) => <li key={q}>{q}</li>)}</ol> : null],
   ];
   return (
-    <section aria-label="Doctor summary" lang="en" className="overflow-hidden rounded-2xl bg-white text-xl shadow-lg ring-1 ring-stone-300">
+    <section aria-label="Doctor summary" lang="en" className="overflow-hidden rounded-2xl bg-white text-xl text-stone-900 shadow-lg ring-1 ring-stone-300">
       <header className="flex items-center justify-between bg-teal-800 px-6 py-4 text-white">
         <h2 className="text-2xl font-bold">Patient summary · for doctor</h2>
         <span className="text-base opacity-90">{new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
@@ -329,12 +329,12 @@ function DoctorCard({ card }: { card: Card }) {
       <dl className="divide-y divide-stone-200 px-6">
         {rows.map(([label, value]) => (
           <div key={label} className="grid gap-1 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4">
-            <dt className="text-base font-bold uppercase tracking-wide text-stone-500">{label}</dt>
-            <dd className="text-stone-900">{value ?? <span className="italic text-stone-400">Not mentioned</span>}</dd>
+            <dt className="text-base font-bold uppercase tracking-wide text-stone-600">{label}</dt>
+            <dd className="text-stone-900">{value ?? <span className="italic text-stone-600">Not mentioned</span>}</dd>
           </div>
         ))}
       </dl>
-      <p className="border-t border-stone-200 bg-stone-50 px-6 py-3 text-base text-stone-500">“?” = unclear, check with patient. Summary of what the patient said; not a diagnosis.</p>
+      <p className="border-t border-stone-200 bg-stone-50 px-6 py-3 text-base text-stone-600">“?” = unclear, check with patient. Summary of what the patient said; not a diagnosis.</p>
     </section>
   );
 }
