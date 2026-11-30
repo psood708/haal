@@ -5,6 +5,9 @@ through **Wispr Flow**; Haal checks for danger signs, reads its understanding ba
 medicines by voice ("haan" / "nahi"), and shows a one-page English card for the doctor.
 The patient never reads or types. Haal never diagnoses and never invents facts.
 
+**Try it live:** https://haal-pi.vercel.app (no AI key on the live site yet, so the summary step shows "AI key not set").
+**Pitch deck:** [docs/Haal-pitch-deck.pdf](docs/Haal-pitch-deck.pdf)
+
 ## Run it
 
 ```bash
