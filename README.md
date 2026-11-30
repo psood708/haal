@@ -1,36 +1,46 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Haal — tell your doctor everything, in your own language
 
-## Getting Started
+A voice-first companion for patients in India's crowded clinic queues. The patient speaks in Hindi or Hinglish
+through **Wispr Flow**; Haal checks for danger signs, reads its understanding back aloud, confirms unclear
+medicines by voice ("haan" / "nahi"), and shows a one-page English card for the doctor.
+The patient never reads or types. Haal never diagnoses and never invents facts.
 
-First, run the development server:
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+docker compose up --build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. No keys are needed to start.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Without a key, the AI summary step shows **"AI key not set"** and falls back to showing the patient's own words.
+The danger-sign warning, voice prompts and fallback all work without a key.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+To enable the AI summary, copy `.env.example` to `.env`, set `AI_GATEWAY_API_KEY` (Vercel AI Gateway), and restart.
 
-## Learn More
+### Without Docker
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+npm install
+npm run dev     # http://localhost:3000
+npm test        # unit tests (Node's built-in test runner)
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## How it works
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Tap **शुरू करें · Start** — Haal greets the patient in Hindi.
+2. The patient holds the Wispr Flow hotkey and rambles, ending with "bas".
+3. A fixed word list (no AI) checks for danger signs → red banner + spoken warning.
+4. Claude (via AI SDK + Vercel AI Gateway) turns the story into structured fields.
+   Any medicine whose words the patient never said is marked uncertain.
+5. Haal reads back a summary in Hindi and asks "सही है?" — the patient answers by voice.
+6. The doctor card shows "Not mentioned" for missing fields and "?" for unclear medicines.
 
-## Deploy on Vercel
+Best in Chrome (Hindi speech voice). Demo data only; nothing is stored on a server.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Code
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `src/lib/haal.ts` — danger check, yes/no parsing, card schema, AI rules, grounding
+- `src/lib/haal.test.mjs` — unit tests
+- `src/app/api/summarize/route.ts` — AI call with input validation and timeout
+- `src/app/page.tsx` — voice flow and doctor card
