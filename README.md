@@ -16,7 +16,7 @@ Open http://localhost:3000. No keys are needed to start.
 Without a key, the AI summary step shows **"AI key not set"** and falls back to showing the patient's own words.
 The danger-sign warning, voice prompts and fallback all work without a key.
 
-To enable the AI summary, copy `.env.example` to `.env`, set `AI_GATEWAY_API_KEY` (Vercel AI Gateway), and restart.
+To enable the AI summary, copy `.env.example` to `.env`, set `GOOGLE_GENERATIVE_AI_API_KEY` (free at aistudio.google.com), and restart.
 
 ### Without Docker
 
@@ -31,7 +31,7 @@ npm test        # unit tests (Node's built-in test runner)
 1. Tap **शुरू करें · Start** — Haal greets the patient in Hindi.
 2. The patient holds the Wispr Flow hotkey and rambles, ending with "bas".
 3. A fixed word list (no AI) checks for danger signs → red banner + spoken warning.
-4. Claude (via AI SDK + Vercel AI Gateway) turns the story into structured fields.
+4. Gemini (via the AI SDK) turns the story into structured fields.
    Any medicine whose words the patient never said is marked uncertain.
 5. Haal reads back a summary in Hindi and asks "सही है?" — the patient answers by voice.
 6. The doctor card shows "Not mentioned" for missing fields and "?" for unclear medicines.

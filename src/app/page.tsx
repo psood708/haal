@@ -231,7 +231,7 @@ export default function Home() {
         <section className="flex flex-col gap-4">
           {failReason === 'no_key' && (
             <p role="status" className="rounded-xl bg-amber-100 p-4 text-lg text-amber-950">
-              AI key not set. Copy <code>.env.example</code> to <code>.env</code>, add <code>AI_GATEWAY_API_KEY</code>, and restart.
+              AI key not set. Copy <code>.env.example</code> to <code>.env</code>, add <code>GOOGLE_GENERATIVE_AI_API_KEY</code>, and restart.
               The danger warning and this fallback work without a key.
             </p>
           )}

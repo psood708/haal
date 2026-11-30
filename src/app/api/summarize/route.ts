@@ -1,3 +1,4 @@
+import { google } from '@ai-sdk/google';
 import { generateText, Output } from 'ai';
 import { cardSchema, ground, SYSTEM_PROMPT } from '@/lib/haal';
 
@@ -8,12 +9,12 @@ export async function POST(request: Request) {
   if (!transcript || transcript.length > 6000 || correction.length > 1000) {
     return Response.json({ ok: false, reason: 'bad_input' }, { status: 400 });
   }
-  if (!process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
+  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
     return Response.json({ ok: false, reason: 'no_key' }, { status: 503 });
   }
   try {
     const { output } = await generateText({
-      model: 'anthropic/claude-sonnet-5-5',
+      model: google('gemini-3.5-flash'),
       system: SYSTEM_PROMPT,
       prompt: `Transcript:\n${transcript}${correction ? `\n\nPatient's correction after hearing the read-back:\n${correction}` : ''}`,
       output: Output.object({ schema: cardSchema }),

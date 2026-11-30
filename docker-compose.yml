@@ -5,4 +5,4 @@ services:
       - "3000:3000"
     environment:
       # Optional: read from your shell or a .env file if present; empty means "AI key not set".
-      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
+      GOOGLE_GENERATIVE_AI_API_KEY: ${GOOGLE_GENERATIVE_AI_API_KEY:-}
