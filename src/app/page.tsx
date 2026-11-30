@@ -167,52 +167,72 @@ export default function Home() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-6 text-2xl">
-      <h1 className="text-4xl font-bold">हाल · Haal</h1>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-5 py-6 text-2xl sm:px-8">
+      <header className="flex items-baseline justify-between gap-4 border-b-2 border-stone-300 pb-4">
+        <div>
+          <h1 className="text-4xl font-extrabold tracking-tight text-teal-800">हाल <span className="text-stone-500">· Haal</span></h1>
+          <p className="text-base text-stone-600">Tell your doctor everything, in your own language</p>
+        </div>
+        <Steps phase={phase} />
+      </header>
       <p className="sr-only" aria-live="polite">{speaking ? 'Haal is speaking' : ''}</p>
 
       {danger && (
-        <div role="alert" className="rounded-xl bg-red-700 p-5 font-bold text-white">
-          ⚠ अभी डॉक्टर को बताइए या 108 / 112 पर कॉल कीजिए।
-          <div className="mt-1 text-lg font-normal">Possible emergency sign mentioned: “{danger}”. Tell the doctor now.</div>
+        <div role="alert" className="flex gap-4 rounded-2xl border-l-8 border-red-900 bg-red-700 p-5 text-white shadow-lg">
+          <span aria-hidden className="text-4xl leading-none">⚠</span>
+          <div>
+            <p className="font-bold">अभी डॉक्टर को बताइए या 108 / 112 पर कॉल कीजिए।</p>
+            <p className="mt-1 text-lg">Possible emergency sign mentioned: “{danger}”. Tell the doctor now.</p>
+          </div>
         </div>
       )}
 
       {phase === 'start' && (
-        <button
-          onClick={() => { setPhase('story'); say(SAY.greet); }}
-          className="rounded-full bg-emerald-700 px-8 py-16 text-4xl font-bold text-white focus:outline-4 focus:outline-emerald-300"
-        >
-          🎤 शुरू करें · Start
-        </button>
+        <section className="flex flex-1 flex-col items-center justify-center gap-8 py-8 text-center">
+          <button
+            onClick={() => { setPhase('story'); say(SAY.greet); }}
+            className="haal-pulse flex size-56 flex-col items-center justify-center gap-2 rounded-full bg-teal-700 text-white shadow-xl transition hover:bg-teal-800 focus-visible:outline-8 focus-visible:outline-offset-4 focus-visible:outline-teal-300"
+          >
+            <span aria-hidden className="text-6xl">🎤</span>
+            <span className="text-4xl font-bold">शुरू करें</span>
+            <span className="text-lg opacity-90">Start</span>
+          </button>
+          <p className="max-w-md text-xl text-stone-600">अपनी तकलीफ़ अपनी भाषा में बोलिए। डॉक्टर को साफ़ पर्ची मिलेगी।</p>
+        </section>
       )}
 
       {phase === 'story' && (
         <>
-          <p>{speaking ? '🔊 हाल बोल रहा है…' : '🎤 Flow से बोलिए, आख़िर में “बस” कहिए।'}</p>
+          <Prompt speaking={speaking} text="Flow से बोलिए, आख़िर में “बस” कहिए।" />
           <textarea
             ref={inputRef}
             aria-label="Patient's story"
             readOnly={speaking}
             value={story}
             onChange={(e) => onStoryChange(e.target.value)}
-            rows={8}
-            className="w-full rounded-xl border-4 border-emerald-700 p-4 text-3xl"
+            rows={7}
+            placeholder="यहाँ आपकी बात दिखेगी…"
+            className="w-full rounded-2xl border-4 border-teal-700 bg-white p-5 text-3xl leading-snug shadow-inner outline-none placeholder:text-stone-400 focus:border-teal-600 focus:ring-8 focus:ring-teal-200 read-only:border-stone-300 read-only:bg-stone-100"
           />
-          <button onClick={() => { clearTimeout(settleTimer.current); submitStory(story); }} className="self-end rounded-xl bg-emerald-700 px-6 py-3 font-bold text-white">
+          <button onClick={() => { clearTimeout(settleTimer.current); submitStory(story); }} className="self-end rounded-2xl bg-teal-700 px-8 py-4 font-bold text-white shadow-md transition hover:bg-teal-800 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-teal-300">
             हो गया · Done
           </button>
         </>
       )}
 
-      {phase === 'thinking' && <p className="text-3xl">⏳ समझ रहा हूँ…</p>}
+      {phase === 'thinking' && (
+        <div role="status" className="flex flex-1 flex-col items-center justify-center gap-4 py-16 text-teal-800">
+          <span className="haal-bars" aria-hidden><span /><span /><span /></span>
+          <p className="text-3xl">समझ रहा हूँ…</p>
+        </div>
+      )}
 
       {(phase === 'readback' || phase === 'correction') && card && (
         <>
-          <p className="rounded-xl bg-emerald-50 p-4 text-3xl text-emerald-950">
-            🔊 {phase === 'readback' ? card.readback : SAY.whatWrong}
-          </p>
-          <p>{speaking ? '🔊 हाल बोल रहा है…' : phase === 'readback' ? '🎤 “हाँ” या “नहीं” बोलिए।' : '🎤 बताइए क्या ग़लत है।'}</p>
+          <blockquote className="rounded-2xl border-l-8 border-teal-700 bg-white p-6 text-3xl leading-snug text-stone-900 shadow-md">
+            {phase === 'readback' ? card.readback : SAY.whatWrong}
+          </blockquote>
+          <Prompt speaking={speaking} text={phase === 'readback' ? '“हाँ” या “नहीं” बोलिए।' : 'बताइए क्या ग़लत है।'} />
           <textarea
             ref={inputRef}
             aria-label="Patient's answer"
@@ -220,7 +240,7 @@ export default function Home() {
             value={answer}
             onChange={(e) => onAnswerChange(e.target.value)}
             rows={2}
-            className="w-full rounded-xl border-4 border-emerald-700 p-4 text-3xl"
+            className="w-full rounded-2xl border-4 border-teal-700 bg-white p-5 text-3xl shadow-inner outline-none focus:ring-8 focus:ring-teal-200 read-only:border-stone-300 read-only:bg-stone-100"
           />
         </>
       )}
@@ -236,22 +256,48 @@ export default function Home() {
             </p>
           )}
           <p className="font-bold">Summary unavailable — patient&apos;s own words:</p>
-          <p className="whitespace-pre-wrap rounded-xl border-4 border-zinc-400 p-4 text-3xl">{story}</p>
-          {answer && <p className="rounded-xl border-4 border-zinc-400 p-4 text-3xl">Correction: {answer}</p>}
-          <button onClick={() => submitStory(story)} className="self-start rounded-xl bg-emerald-700 px-6 py-3 font-bold text-white">
+          <p className="whitespace-pre-wrap rounded-2xl border-2 border-stone-300 bg-white p-5 text-3xl leading-snug shadow-sm">{story}</p>
+          {answer && <p className="rounded-2xl border-2 border-stone-300 bg-white p-5 text-3xl shadow-sm">Correction: {answer}</p>}
+          <button onClick={() => submitStory(story)} className="self-start rounded-2xl bg-teal-700 px-8 py-4 font-bold text-white shadow-md transition hover:bg-teal-800 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-teal-300">
             दोबारा कोशिश · Try again
           </button>
         </section>
       )}
 
       {(phase === 'card' || phase === 'fallback') && (
-        <button onClick={() => window.location.reload()} className="self-start text-lg underline">
+        <button onClick={() => window.location.reload()} className="self-start rounded-xl px-2 py-1 text-lg text-teal-800 underline underline-offset-4 hover:bg-teal-50 focus-visible:outline-4 focus-visible:outline-teal-300">
           नया मरीज़ · New patient
         </button>
       )}
 
-      <footer className="mt-auto text-base text-zinc-500">Haal does not give medical advice.</footer>
+      <footer className="mt-auto border-t border-stone-300 pt-3 text-base text-stone-500">Haal does not diagnose or give medical advice.</footer>
     </main>
+  );
+}
+
+const STEPS = ['बोलिए', 'पक्का', 'पर्ची'];
+
+// Where the patient is: speak → confirm → card.
+function Steps({ phase }: { phase: Phase }) {
+  const at = phase === 'start' || phase === 'story' ? 0 : phase === 'card' || phase === 'fallback' ? 2 : 1;
+  return (
+    <ol aria-label="Progress" className="flex shrink-0 gap-1.5 text-sm">
+      {STEPS.map((s, i) => (
+        <li key={s} aria-current={i === at ? 'step' : undefined}
+          className={`rounded-full px-3 py-1 font-semibold ${i === at ? 'bg-teal-700 text-white' : i < at ? 'bg-teal-100 text-teal-900' : 'bg-stone-200 text-stone-500'}`}>
+          {s}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// Tells the patient whether to wait (Haal speaking) or talk now.
+function Prompt({ speaking, text }: { speaking: boolean; text: string }) {
+  return speaking ? (
+    <p className="flex items-center gap-3 text-stone-600"><span className="haal-bars text-teal-700" aria-hidden><span /><span /><span /></span> हाल बोल रहा है… रुकिए</p>
+  ) : (
+    <p className="flex items-center gap-3 font-semibold text-teal-900"><span aria-hidden className="haal-pulse inline-block size-4 rounded-full bg-teal-600" /> {text}</p>
   );
 }
 
@@ -266,7 +312,7 @@ function DoctorCard({ card }: { card: Card }) {
         {card.medicines.map((m) => (
           <li key={m.originalWords + m.name}>
             {m.certain ? '' : '? '}{m.name}{m.dose ? `, ${m.dose}` : ''}{m.frequency ? `, ${m.frequency}` : ''}
-            {!m.certain && <span className="text-amber-700"> — Unclear, patient said “{m.originalWords}”</span>}
+            {!m.certain && <span className="ml-2 rounded-md bg-amber-100 px-2 py-0.5 text-base text-amber-900">Unclear: patient said “{m.originalWords}”</span>}
           </li>
         ))}
       </ul>
@@ -275,16 +321,20 @@ function DoctorCard({ card }: { card: Card }) {
     ['Patient asks', card.questionsForDoctor.length ? <ol className="list-decimal pl-6">{card.questionsForDoctor.map((q) => <li key={q}>{q}</li>)}</ol> : null],
   ];
   return (
-    <section aria-label="Doctor summary" className="rounded-xl border-4 border-zinc-800 p-5 text-xl" lang="en">
-      <h2 className="mb-3 text-2xl font-bold">Patient summary (for doctor)</h2>
-      <dl className="grid grid-cols-[10rem_1fr] gap-x-4 gap-y-3">
+    <section aria-label="Doctor summary" lang="en" className="overflow-hidden rounded-2xl bg-white text-xl shadow-lg ring-1 ring-stone-300">
+      <header className="flex items-center justify-between bg-teal-800 px-6 py-4 text-white">
+        <h2 className="text-2xl font-bold">Patient summary · for doctor</h2>
+        <span className="text-base opacity-90">{new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+      </header>
+      <dl className="divide-y divide-stone-200 px-6">
         {rows.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt className="font-bold">{label}</dt>
-            <dd>{value ?? <span className="text-zinc-500">Not mentioned</span>}</dd>
+          <div key={label} className="grid gap-1 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4">
+            <dt className="text-base font-bold uppercase tracking-wide text-stone-500">{label}</dt>
+            <dd className="text-stone-900">{value ?? <span className="italic text-stone-400">Not mentioned</span>}</dd>
           </div>
         ))}
       </dl>
+      <p className="border-t border-stone-200 bg-stone-50 px-6 py-3 text-base text-stone-500">“?” = unclear, check with patient. Summary of what the patient said; not a diagnosis.</p>
     </section>
   );
 }

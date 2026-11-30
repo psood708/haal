@@ -1,8 +1,10 @@
 @import "tailwindcss";
 
+/* Light only: the read-back and card use light panels that lose contrast on a dark page. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light;
+  --background: #f7f4ee;
+  --foreground: #1c1917;
 }
 
 @theme inline {
@@ -10,15 +12,26 @@
   --color-foreground: var(--foreground);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: "Noto Sans Devanagari", "Kohinoor Devanagari", system-ui, Arial, sans-serif;
+}
+
+/* "Listening" ring on the mic and sound bars while Haal works. */
+@keyframes haal-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(15 118 110 / 0.45); }
+  100% { box-shadow: 0 0 0 28px rgb(15 118 110 / 0); }
+}
+@keyframes haal-bars {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+.haal-pulse { animation: haal-pulse 1.8s ease-out infinite; }
+.haal-bars span { display: inline-block; width: 5px; height: 18px; margin: 0 2px; border-radius: 3px; background: currentColor; animation: haal-bars 0.9s ease-in-out infinite; }
+.haal-bars span:nth-child(2) { animation-delay: 0.15s; }
+.haal-bars span:nth-child(3) { animation-delay: 0.3s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .haal-pulse, .haal-bars span { animation: none; }
 }
