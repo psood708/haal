@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fhirBundle, isCloudTask, isClinic, isKiosk } from './gcp.ts';
+import { createHmac } from 'node:crypto';
+import { fhirBundle, isCloudTask, isClinic, isKiosk, isMetaSignature } from './gcp.ts';
 
 const req = (headers) => new Request('http://x/api/visits', { headers });
 
@@ -20,6 +21,18 @@ test('live sessions need the exact kiosk key, and fail closed when none is confi
   assert.equal(isKiosk(''), false);
   assert.equal(isKiosk('kiosk-ab'), false);
   assert.equal(isKiosk('kiosk-abc'), true);
+});
+
+test('WhatsApp webhook accepts only bodies signed with the app secret', () => {
+  const body = '{"entry":[]}';
+  delete process.env.WA_APP_SECRET;
+  assert.equal(isMetaSignature(body, 'sha256=00'), false);
+  process.env.WA_APP_SECRET = 'app-secret';
+  const good = 'sha256=' + createHmac('sha256', 'app-secret').update(body).digest('hex');
+  assert.equal(isMetaSignature(body, good), true);
+  assert.equal(isMetaSignature(body + ' ', good), false);
+  assert.equal(isMetaSignature(body, null), false);
+  assert.equal(isMetaSignature(body, good.replace('sha256=', '')), false);
 });
 
 test('reminder endpoint rejects calls without a valid Cloud Tasks token', async () => {

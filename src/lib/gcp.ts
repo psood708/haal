@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { Firestore, FieldValue } from '@google-cloud/firestore';
 import { Storage } from '@google-cloud/storage';
 import { CloudTasksClient } from '@google-cloud/tasks';
@@ -209,6 +209,13 @@ const sameSecret = (got: string, want: string) => Boolean(want) && timingSafeEqu
 
 // Doctor/staff screens. shortcut: one shared clinic passcode, replace with per-user sign-in before real patients.
 export const isClinic = (request: Request) => sameSecret(request.headers.get('x-clinic-key') ?? '', env('CLINIC_PASSCODE'));
+
+// Meta signs each webhook body with the app secret (X-Hub-Signature-256: sha256=<hex>). Fails closed without a secret.
+export function isMetaSignature(rawBody: string, header: string | null): boolean {
+  const secret = env('WA_APP_SECRET');
+  if (!secret || !header?.startsWith('sha256=')) return false;
+  return sameSecret(header.slice(7), createHmac('sha256', secret).update(rawBody).digest('hex'));
+}
 
 // Patient devices carry this key; without it /live never opens a paid Gemini session.
 export const isKiosk = (key: string) => sameSecret(key, env('KIOSK_KEY'));
