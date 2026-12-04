@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { checkDanger, confirmMedicines, decideAnswer, isEndOfStory, isOnlyEnding, type Card } from '@/lib/haal';
 import { createPlayer, startMic } from '@/lib/audio';
-import { DoctorCard } from './DoctorCard';
+import { DoctorCard, Token } from './DoctorCard';
 
 // Wait for input to settle so letter-by-letter typing (keyboard, or Flow typing per character) doesn't trigger early.
 const SETTLE_MS = 800;
@@ -109,7 +109,7 @@ export default function Home() {
       if (typeof e.data !== 'string') { if (!muted.current) player.play(e.data); return; }
       const m = JSON.parse(e.data);
       switch (m.type) {
-        case 'visit': return setToken(m.id.slice(-4).toUpperCase());
+        case 'visit': return setToken(m.id);
         case 'heard': setStory((s) => s + m.text); return addLine('patient', m.text);
         case 'said': return addLine('haal', m.text);
         case 'interrupted': return player.stop();
@@ -231,22 +231,22 @@ export default function Home() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-5 py-6 text-2xl text-stone-900 sm:px-8">
-      <header className="flex items-baseline justify-between gap-4 border-b-2 border-stone-300 pb-4">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-5 py-6 text-2xl text-ink sm:px-8">
+      <header className="flex items-center justify-between gap-4 border-b border-line pb-4">
         <div>
-          <h1 className="text-4xl font-extrabold tracking-tight text-teal-800">हाल <span className="text-stone-500">· Haal</span></h1>
-          <p className="text-base text-stone-600">Tell your doctor everything, in your own language</p>
+          <h1 className="text-4xl font-semibold text-teal-800">हाल <span className="font-normal text-ink-3">· Haal</span></h1>
+          <p className="mt-1 text-base text-ink-2">Tell your doctor everything, in your own language</p>
         </div>
         <Steps phase={phase} />
       </header>
       <p className="sr-only" aria-live="polite">{speaking ? 'Haal is speaking' : ''}</p>
 
       {danger && (
-        <div role="alert" className="flex gap-4 rounded-2xl border-l-8 border-red-900 bg-red-700 p-5 text-white shadow-lg">
-          <span aria-hidden className="text-4xl leading-none">⚠</span>
+        <div role="alert" className="flex gap-4 rounded-2xl bg-red-700 p-5 text-white">
+          <AlertIcon />
           <div>
-            <p className="font-bold">अभी डॉक्टर को बताइए या 108 / 112 पर कॉल कीजिए।</p>
-            <p className="mt-1 text-lg">Possible emergency sign mentioned: “{danger}”. Tell the doctor now.</p>
+            <p className="font-semibold">अभी डॉक्टर को बताइए या 108 / 112 पर कॉल कीजिए।</p>
+            <p className="mt-1 text-lg text-white/90">Possible emergency sign mentioned: “{danger}”. Tell the doctor now.</p>
           </div>
         </div>
       )}
@@ -255,31 +255,32 @@ export default function Home() {
         <section className="flex flex-1 flex-col items-center justify-center gap-8 py-8 text-center">
           <button
             onClick={startLive}
-            className="haal-pulse flex size-56 flex-col items-center justify-center gap-2 rounded-full bg-teal-700 text-white shadow-xl transition hover:bg-teal-800 focus-visible:outline-8 focus-visible:outline-offset-4 focus-visible:outline-teal-300"
+            className="flex size-56 flex-col items-center justify-center gap-2 rounded-full bg-teal-700 text-white shadow-[0_8px_24px_rgb(31_27_22/0.12)] ring-8 ring-teal-700/10 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-teal-800 active:scale-[0.98] focus-visible:outline-8 focus-visible:outline-offset-4 focus-visible:outline-teal-300"
           >
-            <span aria-hidden className="text-6xl">🎤</span>
-            <span className="text-4xl font-bold">शुरू करें</span>
-            <span className="text-lg opacity-90">Start</span>
+            <MicIcon />
+            <span className="text-4xl font-semibold">शुरू करें</span>
+            <span className="text-lg text-white/85">Start</span>
           </button>
-          <p className="max-w-md text-xl text-stone-600">अपनी तकलीफ़ अपनी भाषा में बोलिए। डॉक्टर को साफ़ पर्ची मिलेगी।</p>
-          <button onClick={() => { setPhase('story'); say(SAY.greet); }} className="text-lg text-teal-800 underline underline-offset-4">
+          <p className="max-w-md text-xl text-ink-2">अपनी तकलीफ़ अपनी भाषा में बोलिए। डॉक्टर को साफ़ पर्ची मिलेगी।</p>
+          <button onClick={() => { setPhase('story'); say(SAY.greet); }} className={LINK}>
             Type or use Wispr Flow instead
           </button>
         </section>
       )}
 
       {phase === 'live' && (
-        <section className="flex flex-1 flex-col gap-5">
-          <div className="flex items-center gap-4 rounded-2xl bg-teal-50 p-5 ring-1 ring-teal-200">
-            <span className="haal-pulse inline-block size-6 shrink-0 rounded-full bg-teal-600" aria-hidden />
-            <p className="font-semibold text-teal-900">बोलिए, हाल सुन रहा है · Haal is listening{token && <span className="ml-3 text-base font-normal text-stone-600">Token #{token}</span>}</p>
+        <section className="flex flex-1 flex-col gap-4">
+          <div className="flex items-center gap-4 rounded-2xl bg-card p-5 ring-1 ring-line">
+            <span className="haal-pulse inline-block size-4 shrink-0 rounded-full bg-teal-600" aria-hidden />
+            <p className="flex-1 font-medium text-teal-900">बोलिए, हाल सुन रहा है · Haal is listening</p>
+            {token && <span className="text-base"><Token id={token} /></span>}
           </div>
           <ol aria-live="polite" className="flex flex-col gap-3">
             {lines.slice(-4).map((l, i) => (
-              <li key={i} className={`max-w-[85%] rounded-2xl p-4 leading-snug shadow-sm ${l.who === 'haal' ? 'self-start bg-white ring-1 ring-stone-200' : 'self-end bg-orange-50 italic ring-1 ring-orange-200'}`}>{l.text}</li>
+              <li key={i} className={`max-w-[85%] rounded-2xl p-4 leading-snug ${l.who === 'haal' ? 'self-start bg-card ring-1 ring-line' : 'self-end bg-raised'}`}>{l.text}</li>
             ))}
           </ol>
-          <button onClick={() => ws.current?.send(JSON.stringify({ type: 'end' }))} className="mt-auto self-end rounded-2xl bg-teal-700 px-8 py-4 font-bold text-white shadow-md transition hover:bg-teal-800 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-teal-300">
+          <button onClick={() => ws.current?.send(JSON.stringify({ type: 'end' }))} className={`mt-auto self-end ${PRIMARY}`}>
             हो गया · Done
           </button>
         </section>
@@ -296,9 +297,9 @@ export default function Home() {
             onChange={(e) => onStoryChange(e.target.value)}
             rows={7}
             placeholder="यहाँ आपकी बात दिखेगी…"
-            className="w-full rounded-2xl border-4 border-teal-700 bg-white p-5 text-stone-900 text-3xl leading-snug shadow-inner outline-none placeholder:text-stone-500 focus:border-teal-600 focus:ring-8 focus:ring-teal-200 read-only:border-stone-300 read-only:bg-stone-100"
+            className={`text-3xl leading-snug placeholder:text-ink-3 ${INPUT}`}
           />
-          <button onClick={() => { clearTimeout(settleTimer.current); submitStory(story); }} className="self-end rounded-2xl bg-teal-700 px-8 py-4 font-bold text-white shadow-md transition hover:bg-teal-800 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-teal-300">
+          <button onClick={() => { clearTimeout(settleTimer.current); submitStory(story); }} className={`self-end ${PRIMARY}`}>
             हो गया · Done
           </button>
         </>
@@ -313,7 +314,7 @@ export default function Home() {
 
       {(phase === 'readback' || phase === 'correction') && card && (
         <>
-          <blockquote className="rounded-2xl border-l-8 border-teal-700 bg-white p-6 text-3xl leading-snug text-stone-900 shadow-md">
+          <blockquote className="rounded-2xl bg-card p-6 text-3xl leading-snug ring-1 ring-line">
             {phase === 'readback' ? card.readback : SAY.whatWrong}
           </blockquote>
           <Prompt speaking={speaking} text={phase === 'readback' ? '“हाँ” या “नहीं” बोलिए।' : 'बताइए क्या ग़लत है।'} />
@@ -324,45 +325,49 @@ export default function Home() {
             value={answer}
             onChange={(e) => onAnswerChange(e.target.value)}
             rows={2}
-            className="w-full rounded-2xl border-4 border-teal-700 bg-white p-5 text-stone-900 text-3xl shadow-inner outline-none focus:ring-8 focus:ring-teal-200 read-only:border-stone-300 read-only:bg-stone-100"
+            className={`text-3xl ${INPUT}`}
           />
         </>
       )}
 
       {phase === 'card' && card && (
         <>
-          {token && <p className="rounded-xl bg-teal-50 p-4 text-teal-900">Token #{token}: डॉक्टर के पास भेज दिया गया · sent to the doctor</p>}
-          <DoctorCard card={card} />
+          {token && <p className="text-xl text-ink-2">डॉक्टर के पास भेज दिया गया · sent to the doctor</p>}
+          <DoctorCard card={card} token={token || undefined} />
         </>
       )}
 
       {phase === 'fallback' && (
         <section className="flex flex-col gap-4">
           {failReason === 'no_key' && (
-            <p role="status" className="rounded-xl bg-amber-100 p-4 text-lg text-amber-950">
+            <p role="status" className="rounded-xl bg-amber-50 p-4 text-lg text-amber-950 ring-1 ring-amber-200">
               AI key not set. Copy <code>.env.example</code> to <code>.env</code>, add <code>GOOGLE_GENERATIVE_AI_API_KEY</code>, and restart.
               The danger warning and this fallback work without a key.
             </p>
           )}
-          <p className="font-bold">Summary unavailable — patient&apos;s own words:</p>
-          <p className="whitespace-pre-wrap rounded-2xl border-2 border-stone-300 bg-white p-5 text-stone-900 text-3xl leading-snug shadow-sm">{story}</p>
-          {answer && <p className="rounded-2xl border-2 border-stone-300 bg-white p-5 text-stone-900 text-3xl shadow-sm">Correction: {answer}</p>}
-          <button onClick={() => submitStory(story)} className="self-start rounded-2xl bg-teal-700 px-8 py-4 font-bold text-white shadow-md transition hover:bg-teal-800 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-teal-300">
+          <p className="font-medium">Summary unavailable — patient&apos;s own words</p>
+          <p className="whitespace-pre-wrap rounded-2xl bg-card p-5 text-3xl leading-snug ring-1 ring-line">{story}</p>
+          {answer && <p className="rounded-2xl bg-card p-5 text-3xl ring-1 ring-line">Correction: {answer}</p>}
+          <button onClick={() => submitStory(story)} className={`self-start ${PRIMARY}`}>
             दोबारा कोशिश · Try again
           </button>
         </section>
       )}
 
       {(phase === 'card' || phase === 'fallback') && (
-        <button onClick={() => window.location.reload()} className="self-start rounded-xl px-2 py-1 text-lg text-teal-800 underline underline-offset-4 hover:bg-teal-50 focus-visible:outline-4 focus-visible:outline-teal-300">
+        <button onClick={() => window.location.reload()} className={`self-start ${LINK}`}>
           नया मरीज़ · New patient
         </button>
       )}
 
-      <footer className="mt-auto border-t border-stone-300 pt-3 text-base text-stone-600">Haal does not diagnose or give medical advice.</footer>
+      <footer className="mt-auto border-t border-line pt-4 text-base text-ink-2">Haal does not diagnose or give medical advice</footer>
     </main>
   );
 }
+
+const PRIMARY = 'rounded-xl bg-teal-700 px-8 py-4 font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-teal-800 active:scale-[0.98] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-teal-300';
+const LINK = 'rounded-lg px-2 py-1 text-lg text-teal-800 underline underline-offset-4 transition-colors duration-150 hover:bg-teal-700/5 focus-visible:outline-4 focus-visible:outline-teal-300';
+const INPUT = 'w-full rounded-2xl border-2 border-teal-700 bg-card p-5 outline-none transition-colors duration-150 focus:ring-4 focus:ring-teal-700/20 read-only:border-line read-only:bg-raised';
 
 const STEPS = ['बोलिए', 'पक्का', 'पर्ची'];
 
@@ -370,10 +375,10 @@ const STEPS = ['बोलिए', 'पक्का', 'पर्ची'];
 function Steps({ phase }: { phase: Phase }) {
   const at = phase === 'start' || phase === 'story' || phase === 'live' ? 0 : phase === 'card' || phase === 'fallback' ? 2 : 1;
   return (
-    <ol aria-label="Progress" className="flex shrink-0 gap-1.5 text-sm">
+    <ol aria-label="Progress" className="flex shrink-0 gap-1 text-sm">
       {STEPS.map((s, i) => (
         <li key={s} aria-current={i === at ? 'step' : undefined}
-          className={`rounded-full px-3 py-1 font-semibold ${i === at ? 'bg-teal-700 text-white' : i < at ? 'bg-teal-100 text-teal-900' : 'bg-stone-200 text-stone-700'}`}>
+          className={`rounded-md px-3 py-1 font-medium ${i === at ? 'bg-teal-700 text-white' : i < at ? 'text-teal-800' : 'text-ink-3'}`}>
           {s}
         </li>
       ))}
@@ -384,8 +389,25 @@ function Steps({ phase }: { phase: Phase }) {
 // Tells the patient whether to wait (Haal speaking) or talk now.
 function Prompt({ speaking, text }: { speaking: boolean; text: string }) {
   return speaking ? (
-    <p className="flex items-center gap-3 text-stone-600"><span className="haal-bars text-teal-700" aria-hidden><span /><span /><span /></span> हाल बोल रहा है… रुकिए</p>
+    <p className="flex items-center gap-3 text-ink-2"><span className="haal-bars text-teal-700" aria-hidden><span /><span /><span /></span> हाल बोल रहा है… रुकिए</p>
   ) : (
-    <p className="flex items-center gap-3 font-semibold text-teal-900"><span aria-hidden className="haal-pulse inline-block size-4 rounded-full bg-teal-600" /> {text}</p>
+    <p className="flex items-center gap-3 font-medium text-teal-900"><span aria-hidden className="inline-block size-4 rounded-full bg-teal-600" /> {text}</p>
+  );
+}
+
+// Line icons (lucide paths), sized for the patient screen.
+function MicIcon() {
+  return (
+    <svg aria-hidden width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" x2="12" y1="19" y2="22" />
+    </svg>
+  );
+}
+
+function AlertIcon() {
+  return (
+    <svg aria-hidden width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" /><path d="M12 9v4" /><path d="M12 17h.01" />
+    </svg>
   );
 }

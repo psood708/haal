@@ -4,12 +4,19 @@
 :root {
   color-scheme: light;
   --background: #f7f4ee;
-  --foreground: #1c1917;
+  --foreground: #1f1b16;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  /* Warm paper ramp: the OPD slip. Teal (Tailwind teal-700/800) stays the one accent. */
+  --color-card: #fdfbf7;
+  --color-raised: #efe9df;
+  --color-ink: #1f1b16;
+  --color-ink-2: #5e554a;
+  --color-ink-3: #7b7266;
+  --color-line: rgb(31 27 22 / 0.1);
 }
 
 body {
@@ -18,7 +25,7 @@ body {
   font-family: "Noto Sans Devanagari", "Kohinoor Devanagari", system-ui, Arial, sans-serif;
 }
 
-/* "Listening" ring on the mic and sound bars while Haal works. */
+/* "Listening" ring, only on things that are live, and sound bars while Haal works. */
 @keyframes haal-pulse {
   0% { box-shadow: 0 0 0 0 rgb(15 118 110 / 0.45); }
   100% { box-shadow: 0 0 0 28px rgb(15 118 110 / 0); }
