@@ -22,10 +22,23 @@ ok gcloud healthcare datasets create haal --location="$REGION"
 ok gcloud healthcare fhir-stores create haal-fhir --dataset=haal --location="$REGION" --version=R4
 
 ok gcloud iam service-accounts create haal-run --display-name="Haal Cloud Run"
-for role in aiplatform.user datastore.user storage.objectAdmin cloudtasks.enqueuer healthcare.fhirResourceEditor secretmanager.secretAccessor iam.serviceAccountTokenCreator; do
+for role in aiplatform.user datastore.user storage.objectAdmin cloudtasks.enqueuer healthcare.fhirResourceEditor secretmanager.secretAccessor; do
   gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$SA" --role="roles/$role" --condition=None >/dev/null
 done
-# Cloud Tasks mints OIDC tokens as this SA, so the SA must be allowed to act as itself.
+# Cloud Tasks mints OIDC tokens as this SA, and signed audio URLs need signBlob: grant both on the SA itself only.
+# Never project-wide: that would let the app act as any service account in the project.
 gcloud iam service-accounts add-iam-policy-binding "$SA" --member="serviceAccount:$SA" --role=roles/iam.serviceAccountUser >/dev/null
+gcloud iam service-accounts add-iam-policy-binding "$SA" --member="serviceAccount:$SA" --role=roles/iam.serviceAccountTokenCreator >/dev/null
+
+# Source deploys build as the default compute SA: give it only the build role, not the Editor it gets by default.
+NUM=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+CSA=$NUM-compute@developer.gserviceaccount.com
+gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$CSA" --role=roles/run.builder --condition=None >/dev/null
+gcloud projects remove-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$CSA" --role=roles/editor --condition=None >/dev/null 2>&1 || true
+
+# Spending guard: email at 50/90/100% of a monthly budget. Set BUDGET (e.g. 1000INR) to create one.
+[ -n "${BUDGET:-}" ] && [ -n "${BILLING_ACCOUNT:-}" ] && { gcloud services enable billingbudgets.googleapis.com
+  gcloud billing budgets create --billing-account="$BILLING_ACCOUNT" --display-name="$PROJECT_ID monthly" --budget-amount="$BUDGET" \
+    --filter-projects="projects/$PROJECT_ID" --threshold-rule=percent=0.5 --threshold-rule=percent=0.9 --threshold-rule=percent=1.0 --billing-project="$PROJECT_ID"; }
 
 echo "Done. SA=$SA BUCKET=$BUCKET REGION=$REGION"

@@ -192,12 +192,14 @@ export async function fileFhir(v: Visit): Promise<string> {
 
 const digest = (s: string) => createHash('sha256').update(s).digest();
 
+// Fails closed: an unset secret matches nothing.
+const sameSecret = (got: string, want: string) => Boolean(want) && timingSafeEqual(digest(got), digest(want));
+
 // Doctor/staff screens. shortcut: one shared clinic passcode, replace with per-user sign-in before real patients.
-export function isClinic(request: Request): boolean {
-  const want = env('CLINIC_PASSCODE');
-  const got = request.headers.get('x-clinic-key') ?? '';
-  return Boolean(want) && timingSafeEqual(digest(got), digest(want));
-}
+export const isClinic = (request: Request) => sameSecret(request.headers.get('x-clinic-key') ?? '', env('CLINIC_PASSCODE'));
+
+// Patient devices carry this key; without it /live never opens a paid Gemini session.
+export const isKiosk = (key: string) => sameSecret(key, env('KIOSK_KEY'));
 
 // Only Cloud Tasks (signed as our service account) may trigger reminders.
 export async function isCloudTask(request: Request): Promise<boolean> {

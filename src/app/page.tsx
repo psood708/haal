@@ -41,7 +41,16 @@ export default function Home() {
   const ws = useRef<WebSocket | null>(null);
   const stopMic = useRef<() => void>(undefined);
   const muted = useRef(false);
+  const [kiosk, setKiosk] = useState<string | null>(null); // null until read from storage
   const L = LANGS[lang];
+
+  // Staff set up a device once with /?k=<KIOSK_KEY>; the key is kept on the device and taken out of the address bar.
+  useEffect(() => {
+    const k = new URLSearchParams(location.search).get('k');
+    if (k) { localStorage.setItem('haal-kiosk', k); history.replaceState(null, '', '/'); }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage only exists after hydration
+    setKiosk(localStorage.getItem('haal-kiosk') ?? '');
+  }, []);
 
   useEffect(() => () => { stopMic.current?.(); ws.current?.close(); }, []);
   useEffect(() => { window.speechSynthesis?.getVoices(); }, []); // starts async voice loading early
@@ -70,7 +79,7 @@ export default function Home() {
       return setPhase('micBlocked');
     }
     player.resume();
-    sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live?lang=${code}`);
+    sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live?lang=${code}&k=${encodeURIComponent(kiosk ?? '')}`);
     sock.binaryType = 'arraybuffer';
     ws.current = sock;
     sock.onerror = liveDown;
@@ -118,7 +127,13 @@ export default function Home() {
         </div>
       )}
 
-      {phase === 'start' && (
+      {phase === 'start' && kiosk === '' && (
+        <p role="alert" className="rounded-2xl bg-amber-50 p-5 text-amber-950 ring-1 ring-amber-200">
+          This device is not set up for Haal yet. Ask clinic staff to open the setup link on it.
+        </p>
+      )}
+
+      {phase === 'start' && kiosk && (
         <section aria-label="Choose your language to start" className="grid flex-1 grid-cols-2 content-center gap-4 py-6 sm:grid-cols-3">
           {(Object.keys(LANGS) as Lang[]).map((code) => (
             <button key={code} lang={code} onClick={() => startLive(code)} className={TILE}>

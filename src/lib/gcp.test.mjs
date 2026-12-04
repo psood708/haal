@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fhirBundle, isCloudTask, isClinic } from './gcp.ts';
+import { fhirBundle, isCloudTask, isClinic, isKiosk } from './gcp.ts';
 
 const req = (headers) => new Request('http://x/api/visits', { headers });
 
@@ -11,6 +11,15 @@ test('clinic routes need the exact passcode, and fail closed when none is config
   assert.equal(isClinic(req({})), false);
   assert.equal(isClinic(req({ 'x-clinic-key': 'secret-12' })), false);
   assert.equal(isClinic(req({ 'x-clinic-key': 'secret-123' })), true);
+});
+
+test('live sessions need the exact kiosk key, and fail closed when none is configured', () => {
+  delete process.env.KIOSK_KEY;
+  assert.equal(isKiosk(''), false);
+  process.env.KIOSK_KEY = 'kiosk-abc';
+  assert.equal(isKiosk(''), false);
+  assert.equal(isKiosk('kiosk-ab'), false);
+  assert.equal(isKiosk('kiosk-abc'), true);
 });
 
 test('reminder endpoint rejects calls without a valid Cloud Tasks token', async () => {
