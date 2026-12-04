@@ -83,3 +83,26 @@ test('answer decisions', () => {
   assert.equal(decideAnswer('hmm', 'readback', true), 'finish');
   assert.equal(decideAnswer('do din se', 'correction', false), 'correct');
 });
+
+import { sanitizeReminders, unsupportedDoses } from './haal.ts';
+
+test('danger matches when a phrase is split across Live transcript chunks', () => {
+  let transcript = '';
+  const hits = [' Kal raat se seene', ' mein dard hai'].map((chunk) => checkDanger((transcript += chunk)));
+  assert.equal(hits[0], null);
+  assert.equal(hits[1], 'seene mein dard');
+});
+
+test('reminders: past, far-future and excess entries are dropped', () => {
+  const now = Date.parse('2026-12-04T10:00:00+05:30');
+  const r = (iso) => ({ atISO: iso, textHindi: 'दवा' });
+  const kept = sanitizeReminders([r('2026-12-04T09:00:00+05:30'), r('2026-12-04T20:00:00+05:30'), r('2027-03-01T08:00:00+05:30'), r('not a date')], now);
+  assert.deepEqual(kept.map((k) => k.atISO), ['2026-12-04T20:00:00+05:30']);
+  assert.equal(sanitizeReminders(Array.from({ length: 20 }, () => r('2026-12-05T08:00:00+05:30')), now).length, 10);
+});
+
+test('recap may not contain doses the doctor never wrote', () => {
+  const advice = 'Paracetamol 650 mg three times a day for 3 days';
+  assert.deepEqual(unsupportedDoses('पैरासिटामोल 650mg दिन में तीन बार', advice), []);
+  assert.deepEqual(unsupportedDoses('पैरासिटामोल 500 mg दिन में तीन बार', advice), ['500 mg']);
+});

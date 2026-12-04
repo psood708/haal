@@ -113,3 +113,46 @@ export function decideAnswer(value: string, phase: 'readback' | 'correction', as
   if (reply === 'no') return normalize(value).split(' ').length > 2 ? 'correct' : 'askWhatWrong'; // "nahi, chaar din" carries its own correction
   return askedAgain ? 'finish' : 'askAgain';
 }
+
+// Spoken by Gemini Live. Danger checks do NOT depend on this prompt: the relay runs checkDanger on every transcript chunk.
+export const LIVE_PROMPT = `You are Haal, a calm voice assistant in an Indian clinic waiting room. You speak to the patient BEFORE they see the doctor.
+Speak the patient's language (Hindi, Hinglish, Tamil, Marathi... match them). Short, slow, simple sentences. Warm, respectful ("aap").
+Steps:
+1. Greet once: "Namaste, main Haal hoon. Bataiye, kya takleef hai? Aaram se boliye." Then LISTEN. Do not interrupt a long story.
+2. When they finish, read back what you understood in 1-2 sentences and ask "Sahi hai?".
+3. Ask AT MOST 3 short follow-up questions, one at a time, only for real gaps: since when, which medicines (name or what the tablet is for), allergies, what they want to ask the doctor.
+4. Then call the tool finish_intake, and after it returns say: "Aapki parchi doctor ke paas pahunch gayi hai. Thoda intezaar kijiye."
+Rules: never diagnose, never suggest or change medicines, never guess a missing detail, never give medical advice. If asked for advice, say the doctor will answer.
+If the patient mentions chest pain, breathlessness, fainting, face drooping, heavy bleeding or self-harm, tell them to inform clinic staff now or call 108/112.`;
+
+export const recapSchema = z.object({
+  recapHindi: z.string().describe("Hindi (Devanagari), slow and simple, 3-6 short sentences, ONLY what the doctor advised. Spoken aloud to the patient and family."),
+  todo: z.array(z.string()).describe('English, short checklist items from the advice (tests, follow-up visit, doses).'),
+  reminders: z.array(
+    z.object({
+      atISO: z.string().describe('ISO 8601 time with +05:30 offset, in the future.'),
+      textHindi: z.string().describe('Hindi (Devanagari) one-line reminder, e.g. "पैरासिटामोल 650 की गोली लेने का समय है।"'),
+    }),
+  ).describe('Dose and follow-up reminders implied by the advice. Max 10. Empty if none.'),
+});
+
+export type Recap = z.infer<typeof recapSchema>;
+
+export const RECAP_PROMPT = `You turn a doctor's advice into a patient recap for an Indian family.
+Rules:
+- Use ONLY the doctor's advice. Never add, remove or change medicines, doses, tests or instructions.
+- If something is unclear in the advice, keep it as the doctor wrote it; do not guess.
+- No diagnosis beyond what the doctor wrote.`;
+
+// Keep only reminders in the future and within 30 days; cap the count so a bad model output can't flood a family's phone.
+export function sanitizeReminders(reminders: Recap['reminders'], now = Date.now()): Recap['reminders'] {
+  const max = now + 30 * 24 * 3600 * 1000;
+  return reminders.filter((r) => { const t = Date.parse(r.atISO); return t > now && t < max; }).slice(0, 10);
+}
+
+// Medicine-like words in the recap that the doctor never wrote. Non-empty = do not send.
+export function unsupportedDoses(recap: string, advice: string): string[] {
+  const doses = recap.match(/\d+(\.\d+)?\s?(mg|ml|mcg|g)\b/gi) ?? [];
+  const a = advice.toLowerCase().replace(/\s/g, '');
+  return doses.filter((d) => !a.includes(d.toLowerCase().replace(/\s/g, '')));
+}

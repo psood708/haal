@@ -1,7 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { checkDanger, confirmMedicines, decideAnswer, isEndOfStory, isOnlyEnding, type Card } from '@/lib/haal';
+import { createPlayer, startMic } from '@/lib/audio';
+import { DoctorCard } from './DoctorCard';
 
 // Wait for input to settle so letter-by-letter typing (keyboard, or Flow typing per character) doesn't trigger early.
 const SETTLE_MS = 800;
@@ -16,9 +18,12 @@ const SAY = {
   askAgain: 'माफ़ कीजिए, हाँ या नहीं में बताइए।',
   ready: 'आपकी पर्ची तैयार है। डॉक्टर को यह स्क्रीन दिखाइए।',
   failed: 'पर्ची अभी नहीं बन पाई, पर आपकी बात सेव है। डॉक्टर को यह दिखाइए।',
+  liveDown: 'आवाज़ वाला सहायक अभी नहीं चल रहा। आप बोलकर या लिखकर बताइए।',
 };
 
-type Phase = 'start' | 'story' | 'thinking' | 'readback' | 'correction' | 'card' | 'fallback';
+type Line = { who: 'patient' | 'haal'; text: string };
+
+type Phase = 'start' | 'live' | 'story' | 'thinking' | 'readback' | 'correction' | 'card' | 'fallback';
 
 function speak(text: string): Promise<void> {
   const synth = window.speechSynthesis;
@@ -66,6 +71,65 @@ export default function Home() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const settleTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const dangerSpeech = useRef<Promise<void>>(Promise.resolve());
+  const [lines, setLines] = useState<Line[]>([]);
+  const [token, setToken] = useState('');
+  const ws = useRef<WebSocket | null>(null);
+  const stopMic = useRef<() => void>(undefined);
+  const muted = useRef(false);
+
+  useEffect(() => () => { stopMic.current?.(); ws.current?.close(); }, []);
+
+  // Consecutive chunks from the same speaker join into one line.
+  const addLine = (who: Line['who'], text: string) =>
+    setLines((ls) => (ls.at(-1)?.who === who ? [...ls.slice(0, -1), { who, text: ls.at(-1)!.text + text }] : [...ls, { who, text }]));
+
+  function liveDown() {
+    stopMic.current?.();
+    setPhase((p) => (p === 'live' ? 'story' : p));
+    say(SAY.liveDown);
+  }
+
+  async function startLive() {
+    setPhase('live');
+    const player = createPlayer();
+    await player.resume(); // must start inside the tap, or mobile browsers stay silent
+    const sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live`);
+    sock.binaryType = 'arraybuffer';
+    ws.current = sock;
+    sock.onopen = async () => {
+      try {
+        stopMic.current = await startMic((pcm) => sock.readyState === WebSocket.OPEN && sock.send(pcm));
+      } catch {
+        sock.close();
+        liveDown(); // mic blocked: fall back to typing/Flow
+      }
+    };
+    sock.onerror = liveDown;
+    sock.onmessage = (e) => {
+      if (typeof e.data !== 'string') { if (!muted.current) player.play(e.data); return; }
+      const m = JSON.parse(e.data);
+      switch (m.type) {
+        case 'visit': return setToken(m.id.slice(-4).toUpperCase());
+        case 'heard': setStory((s) => s + m.text); return addLine('patient', m.text);
+        case 'said': return addLine('haal', m.text);
+        case 'interrupted': return player.stop();
+        case 'danger':
+          player.stop();
+          muted.current = true;
+          setDanger(m.phrase);
+          dangerSpeech.current = say(SAY.danger).then(() => { muted.current = false; });
+          return;
+        case 'thinking': stopMic.current?.(); return setPhase('thinking');
+        case 'card':
+          setCard(m.card);
+          setPhase('card');
+          setTimeout(() => sock.close(), 8000); // let Haal finish its last sentence
+          return;
+        case 'failed': setStory(m.transcript); sock.close(); return void fail('ai_failed');
+        case 'live_error': case 'live_closed': return liveDown();
+      }
+    };
+  }
 
   function afterSettle(action: () => void) {
     clearTimeout(settleTimer.current);
@@ -190,7 +254,7 @@ export default function Home() {
       {phase === 'start' && (
         <section className="flex flex-1 flex-col items-center justify-center gap-8 py-8 text-center">
           <button
-            onClick={() => { setPhase('story'); say(SAY.greet); }}
+            onClick={startLive}
             className="haal-pulse flex size-56 flex-col items-center justify-center gap-2 rounded-full bg-teal-700 text-white shadow-xl transition hover:bg-teal-800 focus-visible:outline-8 focus-visible:outline-offset-4 focus-visible:outline-teal-300"
           >
             <span aria-hidden className="text-6xl">🎤</span>
@@ -198,6 +262,26 @@ export default function Home() {
             <span className="text-lg opacity-90">Start</span>
           </button>
           <p className="max-w-md text-xl text-stone-600">अपनी तकलीफ़ अपनी भाषा में बोलिए। डॉक्टर को साफ़ पर्ची मिलेगी।</p>
+          <button onClick={() => { setPhase('story'); say(SAY.greet); }} className="text-lg text-teal-800 underline underline-offset-4">
+            Type or use Wispr Flow instead
+          </button>
+        </section>
+      )}
+
+      {phase === 'live' && (
+        <section className="flex flex-1 flex-col gap-5">
+          <div className="flex items-center gap-4 rounded-2xl bg-teal-50 p-5 ring-1 ring-teal-200">
+            <span className="haal-pulse inline-block size-6 shrink-0 rounded-full bg-teal-600" aria-hidden />
+            <p className="font-semibold text-teal-900">बोलिए, हाल सुन रहा है · Haal is listening{token && <span className="ml-3 text-base font-normal text-stone-600">Token #{token}</span>}</p>
+          </div>
+          <ol aria-live="polite" className="flex flex-col gap-3">
+            {lines.slice(-4).map((l, i) => (
+              <li key={i} className={`max-w-[85%] rounded-2xl p-4 leading-snug shadow-sm ${l.who === 'haal' ? 'self-start bg-white ring-1 ring-stone-200' : 'self-end bg-orange-50 italic ring-1 ring-orange-200'}`}>{l.text}</li>
+            ))}
+          </ol>
+          <button onClick={() => ws.current?.send(JSON.stringify({ type: 'end' }))} className="mt-auto self-end rounded-2xl bg-teal-700 px-8 py-4 font-bold text-white shadow-md transition hover:bg-teal-800 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-teal-300">
+            हो गया · Done
+          </button>
         </section>
       )}
 
@@ -245,7 +329,12 @@ export default function Home() {
         </>
       )}
 
-      {phase === 'card' && card && <DoctorCard card={card} />}
+      {phase === 'card' && card && (
+        <>
+          {token && <p className="rounded-xl bg-teal-50 p-4 text-teal-900">Token #{token}: डॉक्टर के पास भेज दिया गया · sent to the doctor</p>}
+          <DoctorCard card={card} />
+        </>
+      )}
 
       {phase === 'fallback' && (
         <section className="flex flex-col gap-4">
@@ -279,7 +368,7 @@ const STEPS = ['बोलिए', 'पक्का', 'पर्ची'];
 
 // Where the patient is: speak → confirm → card.
 function Steps({ phase }: { phase: Phase }) {
-  const at = phase === 'start' || phase === 'story' ? 0 : phase === 'card' || phase === 'fallback' ? 2 : 1;
+  const at = phase === 'start' || phase === 'story' || phase === 'live' ? 0 : phase === 'card' || phase === 'fallback' ? 2 : 1;
   return (
     <ol aria-label="Progress" className="flex shrink-0 gap-1.5 text-sm">
       {STEPS.map((s, i) => (
@@ -298,43 +387,5 @@ function Prompt({ speaking, text }: { speaking: boolean; text: string }) {
     <p className="flex items-center gap-3 text-stone-600"><span className="haal-bars text-teal-700" aria-hidden><span /><span /><span /></span> हाल बोल रहा है… रुकिए</p>
   ) : (
     <p className="flex items-center gap-3 font-semibold text-teal-900"><span aria-hidden className="haal-pulse inline-block size-4 rounded-full bg-teal-600" /> {text}</p>
-  );
-}
-
-function DoctorCard({ card }: { card: Card }) {
-  const rows: [string, ReactNode][] = [
-    ['Main complaint', card.mainComplaint],
-    ['Started', card.onset],
-    ['Severity', card.severity == null ? null : `${card.severity}/10`],
-    ['Timeline', card.timeline.length ? <ul className="list-disc pl-6">{card.timeline.map((t) => <li key={t}>{t}</li>)}</ul> : null],
-    ['Medicines', card.medicines.length ? (
-      <ul className="list-disc pl-6">
-        {card.medicines.map((m) => (
-          <li key={m.originalWords + m.name}>
-            {m.certain ? '' : '? '}{m.name}{m.dose ? `, ${m.dose}` : ''}{m.frequency ? `, ${m.frequency}` : ''}
-            {!m.certain && <span className="ml-2 rounded-md bg-amber-100 px-2 py-0.5 text-base text-amber-900">Unclear: patient said “{m.originalWords}”</span>}
-          </li>
-        ))}
-      </ul>
-    ) : null],
-    ['Allergies', card.allergies],
-    ['Patient asks', card.questionsForDoctor.length ? <ol className="list-decimal pl-6">{card.questionsForDoctor.map((q) => <li key={q}>{q}</li>)}</ol> : null],
-  ];
-  return (
-    <section aria-label="Doctor summary" lang="en" className="overflow-hidden rounded-2xl bg-white text-xl text-stone-900 shadow-lg ring-1 ring-stone-300">
-      <header className="flex items-center justify-between bg-teal-800 px-6 py-4 text-white">
-        <h2 className="text-2xl font-bold">Patient summary · for doctor</h2>
-        <span className="text-base opacity-90">{new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
-      </header>
-      <dl className="divide-y divide-stone-200 px-6">
-        {rows.map(([label, value]) => (
-          <div key={label} className="grid gap-1 py-3 sm:grid-cols-[11rem_1fr] sm:gap-4">
-            <dt className="text-base font-bold uppercase tracking-wide text-stone-600">{label}</dt>
-            <dd className="text-stone-900">{value ?? <span className="italic text-stone-600">Not mentioned</span>}</dd>
-          </div>
-        ))}
-      </dl>
-      <p className="border-t border-stone-200 bg-stone-50 px-6 py-3 text-base text-stone-600">“?” = unclear, check with patient. Summary of what the patient said; not a diagnosis.</p>
-    </section>
   );
 }

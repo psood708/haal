@@ -1,7 +1,7 @@
-import { google } from '@ai-sdk/google';
-import { generateText, Output } from 'ai';
-import { cardSchema, ground, SYSTEM_PROMPT } from '@/lib/haal';
+import { aiConfigured, summarize } from '@/lib/ai';
+import { createVisit } from '@/lib/gcp';
 
+// Typed / Wispr Flow fallback path. The Live path builds the card inside server.ts.
 export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const transcript = typeof body?.transcript === 'string' ? body.transcript.trim() : '';
@@ -9,19 +9,14 @@ export async function POST(request: Request) {
   if (!transcript || transcript.length > 6000 || correction.length > 1000) {
     return Response.json({ ok: false, reason: 'bad_input' }, { status: 400 });
   }
-  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+  if (!aiConfigured()) {
     return Response.json({ ok: false, reason: 'no_key' }, { status: 503 });
   }
   try {
-    const { output } = await generateText({
-      model: google('gemini-3.5-flash'),
-      system: SYSTEM_PROMPT,
-      prompt: `Transcript:\n${transcript}${correction ? `\n\nPatient's correction after hearing the read-back:\n${correction}` : ''}`,
-      output: Output.object({ schema: cardSchema }),
-      timeout: 15000,
-      maxRetries: 1,
-    });
-    return Response.json({ ok: true, card: ground(output, `${transcript} ${correction}`) });
+    const card = await summarize(transcript, correction);
+    const full = correction ? `${transcript}\n${correction}` : transcript;
+    const id = await createVisit({ status: 'card', card, transcript: full }).catch(() => ''); // card still shows if storage is down
+    return Response.json({ ok: true, card, id });
   } catch (error) {
     // Never log the transcript: it is health data.
     console.error('[haal] summarize failed:', error instanceof Error ? error.name : 'unknown');

@@ -1,0 +1,121 @@
+// Next.js + a WebSocket relay to Gemini Live. Browser never holds Google credentials; the relay runs the danger rules.
+import { createServer } from 'node:http';
+import next from 'next';
+import { WebSocketServer, type WebSocket } from 'ws';
+import { GoogleGenAI, Modality, type LiveServerMessage, type Session } from '@google/genai';
+import { checkDanger, LIVE_PROMPT } from './src/lib/haal.ts';
+import { summarize } from './src/lib/ai.ts';
+import { createVisit, updateVisit } from './src/lib/gcp.ts';
+
+const port = Number(process.env.PORT || 3000);
+const dev = process.env.NODE_ENV !== 'production';
+const LIVE_MODEL = process.env.LIVE_MODEL ?? 'gemini-3.8-live';
+const MAX_SESSION_MS = 10 * 60 * 1000;
+const MAX_FRAME = 64 * 1024;
+
+const genai = () => new GoogleGenAI({ vertexai: true, project: process.env.GOOGLE_CLOUD_PROJECT, location: process.env.LIVE_LOCATION || 'us-central1' });
+
+const httpServer = createServer();
+const app = next({ dev, httpServer, port });
+await app.prepare();
+const handle = app.getRequestHandler();
+const nextUpgrade = app.getUpgradeHandler();
+httpServer.on('request', (req, res) => handle(req, res));
+
+const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME });
+httpServer.on('upgrade', (req, socket, head) => {
+  if (req.url?.startsWith('/live')) wss.handleUpgrade(req, socket, head, (ws) => relay(ws));
+  else nextUpgrade(req, socket, head); // dev HMR
+});
+
+const send = (ws: WebSocket, msg: object) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
+
+async function relay(ws: WebSocket) {
+  let transcript = '';
+  let danger: string | null = null;
+  let finished = false;
+  let session: Session | null = null;
+  let visitId = '';
+
+  const close = () => { session?.close(); if (ws.readyState === ws.OPEN) ws.close(); };
+  const timer = setTimeout(close, MAX_SESSION_MS);
+
+  async function finish(callId?: string) {
+    if (finished) return;
+    finished = true;
+    send(ws, { type: 'thinking' });
+    try {
+      const card = await summarize(transcript.trim());
+      await updateVisit(visitId, { status: 'card', card, transcript: transcript.trim() });
+      send(ws, { type: 'card', card });
+    } catch (e) {
+      console.error('[haal] live summarize failed:', e instanceof Error ? e.name : 'unknown'); // never log the transcript
+      await updateVisit(visitId, { status: 'failed', transcript: transcript.trim() }).catch(() => {});
+      send(ws, { type: 'failed', transcript: transcript.trim() });
+    }
+    if (callId) session?.sendToolResponse({ functionResponses: [{ id: callId, name: 'finish_intake', response: { result: 'Card sent to the doctor.' } }] });
+  }
+
+  function onMessage(m: LiveServerMessage) {
+    const sc = m.serverContent;
+    const heard = sc?.inputTranscription?.text;
+    if (heard) {
+      transcript += heard;
+      send(ws, { type: 'heard', text: heard });
+      // Rules run on the whole transcript so a phrase split across chunks still matches.
+      const hit = danger ? null : checkDanger(transcript);
+      if (hit) {
+        danger = hit;
+        send(ws, { type: 'danger', phrase: hit });
+        updateVisit(visitId, { danger: hit }).catch(() => {});
+      }
+    }
+    if (sc?.outputTranscription?.text) send(ws, { type: 'said', text: sc.outputTranscription.text });
+    for (const p of sc?.modelTurn?.parts ?? []) {
+      if (p.inlineData?.data && ws.readyState === ws.OPEN) ws.send(Buffer.from(p.inlineData.data, 'base64'));
+    }
+    if (sc?.interrupted) send(ws, { type: 'interrupted' });
+    for (const call of m.toolCall?.functionCalls ?? []) {
+      if (call.name === 'finish_intake') finish(call.id);
+    }
+  }
+
+  try {
+    visitId = await createVisit({});
+    send(ws, { type: 'visit', id: visitId });
+    session = await genai().live.connect({
+      model: LIVE_MODEL,
+      config: {
+        responseModalities: [Modality.AUDIO],
+        systemInstruction: LIVE_PROMPT,
+        inputAudioTranscription: {},
+        outputAudioTranscription: {},
+        tools: [{ functionDeclarations: [{ name: 'finish_intake', description: 'Call once the story is read back and follow-ups are done. Sends the card to the doctor.' }] }],
+      },
+      callbacks: {
+        onmessage: onMessage,
+        onerror: () => { console.error('[haal] live error'); send(ws, { type: 'live_error' }); },
+        onclose: () => { if (!finished) send(ws, { type: 'live_closed' }); },
+      },
+    });
+    // Nudge the model to greet first.
+    session.sendClientContent({ turns: [{ role: 'user', parts: [{ text: '(patient has tapped Start)' }] }], turnComplete: true });
+  } catch (e) {
+    console.error('[haal] live connect failed:', e instanceof Error ? e.message.slice(0, 200) : 'unknown');
+    send(ws, { type: 'live_error' });
+    return close();
+  }
+
+  ws.on('message', (data, isBinary) => {
+    if (isBinary) {
+      session?.sendRealtimeInput({ audio: { data: (data as Buffer).toString('base64'), mimeType: 'audio/pcm;rate=16000' } });
+      return;
+    }
+    let msg: { type?: string } = {};
+    try { msg = JSON.parse(data.toString()); } catch { return; }
+    if (msg.type === 'end') finish(); // patient tapped "Done"
+  });
+  ws.on('close', () => { clearTimeout(timer); session?.close(); });
+}
+
+httpServer.listen(port, () => console.log(`> Haal on http://localhost:${port} (${dev ? 'dev' : 'production'})`));

@@ -1,0 +1,75 @@
+import { makeRecap, speakHindi } from '@/lib/ai';
+import { fileFhir, getVisit, isClinic, saveAudio, scheduleReminder, sendWhatsAppText, sendWhatsAppVoice, transcode, updateVisit, whatsappConfigured, type Visit } from '@/lib/gcp';
+import { unsupportedDoses } from '@/lib/haal';
+
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+// Doctor confirms advice → recap, voice note, FHIR record, WhatsApp to family, reminders. Nothing leaves before this call.
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  if (!isClinic(request)) return Response.json({ ok: false }, { status: 401 });
+  const { id } = await params;
+  const body = await request.json().catch(() => ({}));
+  const advice = str(body.advice, 3000);
+  const familyPhone = str(body.familyPhone, 20).replace(/[^\d+]/g, '');
+  const abhaId = str(body.abhaId, 20).replace(/\D/g, '');
+  const patientName = str(body.patientName, 100);
+  if (!advice) return Response.json({ ok: false, reason: 'advice_required' }, { status: 400 });
+  if (familyPhone && !/^\+?\d{10,15}$/.test(familyPhone)) return Response.json({ ok: false, reason: 'bad_phone' }, { status: 400 });
+  if (abhaId && abhaId.length !== 14) return Response.json({ ok: false, reason: 'bad_abha' }, { status: 400 });
+
+  const visit = await getVisit(id);
+  if (!visit?.card) return Response.json({ ok: false, reason: 'no_card' }, { status: 404 });
+  if (visit.status === 'confirmed') return Response.json({ ok: false, reason: 'already_confirmed' }, { status: 409 }); // no double WhatsApp
+
+  let recap;
+  try {
+    recap = await makeRecap(visit.card, advice);
+  } catch (e) {
+    console.error('[haal] recap failed:', e instanceof Error ? e.name : 'unknown');
+    return Response.json({ ok: false, reason: 'ai_failed' }, { status: 502 });
+  }
+  const invented = unsupportedDoses(recap.recapHindi + ' ' + recap.todo.join(' '), advice);
+  if (invented.length) return Response.json({ ok: false, reason: 'recap_mismatch', invented }, { status: 422 });
+
+  // Demo knob: an extra reminder N minutes out so the judges see one arrive.
+  const demoMin = Number(process.env.DEMO_REMINDER_MINUTES);
+  if (demoMin > 0 && recap.reminders[0]) {
+    recap.reminders.unshift({ ...recap.reminders[0], atISO: new Date(Date.now() + demoMin * 60000).toISOString() });
+  }
+
+  const delivery: NonNullable<Visit['delivery']> = { whatsapp: 'not sent', fhirId: '', scheduled: 0, reminders: 0 };
+  let pcm: Buffer | null = null;
+  let audioPath = '';
+  try {
+    pcm = await speakHindi(recap.recapHindi);
+    audioPath = `recaps/${id}.mp3`;
+    await saveAudio(audioPath, await transcode(pcm, 'mp3'));
+  } catch (e) {
+    console.error('[haal] tts failed:', e instanceof Error ? e.message.slice(0, 120) : 'unknown');
+    audioPath = '';
+  }
+
+  const confirmed: Partial<Visit> = { status: 'confirmed', advice, recap, patientName, familyPhone, abhaId, audioPath };
+  await updateVisit(id, confirmed);
+  const full = { ...visit, ...confirmed };
+
+  try { delivery.fhirId = await fileFhir(full); } catch (e) { console.error('[haal] fhir failed:', e instanceof Error ? e.message.slice(0, 120) : 'unknown'); }
+
+  if (familyPhone && whatsappConfigured()) {
+    try {
+      const link = `${process.env.PUBLIC_URL}/v/${id}`;
+      await sendWhatsAppText(familyPhone, `🩺 हाल: ${patientName || 'आपके परिवार'} की आज की डॉक्टर विज़िट\n\n${recap.recapHindi}\n\nTo do:\n${recap.todo.map((t) => `☐ ${t}`).join('\n')}\n\nसुनें: ${link}`);
+      if (pcm) await sendWhatsAppVoice(familyPhone, await transcode(pcm, 'ogg'));
+      delivery.whatsapp = 'sent';
+    } catch (e) {
+      delivery.whatsapp = 'failed';
+      console.error('[haal] whatsapp failed:', e instanceof Error ? e.message.slice(0, 200) : 'unknown');
+    }
+    for (const r of recap.reminders) {
+      try { await scheduleReminder(id, r); delivery.scheduled++; } catch (e) { console.error('[haal] task failed:', e instanceof Error ? e.message.slice(0, 120) : 'unknown'); }
+    }
+  }
+  await updateVisit(id, { delivery });
+
+  return Response.json({ ok: true, recap, audio: Boolean(audioPath), delivery });
+}

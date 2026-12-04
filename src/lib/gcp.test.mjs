@@ -1,0 +1,33 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { fhirBundle, isCloudTask, isClinic } from './gcp.ts';
+
+const req = (headers) => new Request('http://x/api/visits', { headers });
+
+test('clinic routes need the exact passcode, and fail closed when none is configured', () => {
+  delete process.env.CLINIC_PASSCODE;
+  assert.equal(isClinic(req({ 'x-clinic-key': '' })), false);
+  process.env.CLINIC_PASSCODE = 'secret-123';
+  assert.equal(isClinic(req({})), false);
+  assert.equal(isClinic(req({ 'x-clinic-key': 'secret-12' })), false);
+  assert.equal(isClinic(req({ 'x-clinic-key': 'secret-123' })), true);
+});
+
+test('reminder endpoint rejects calls without a valid Cloud Tasks token', async () => {
+  process.env.TASKS_SA = 'tasks@example.iam.gserviceaccount.com';
+  assert.equal(await isCloudTask(req({})), false);
+  assert.equal(await isCloudTask(req({ authorization: 'Bearer not-a-jwt' })), false);
+});
+
+test('FHIR bundle carries ABHA id, gaps as "Not mentioned", and escapes HTML', () => {
+  const b = fhirBundle({
+    id: 'v1', createdAt: 0, status: 'confirmed', danger: null, transcript: '', abhaId: '12345678901234', patientName: 'Test Patient',
+    advice: 'Rest <2 days>',
+    card: { mainComplaint: 'Fever', onset: null, severity: null, timeline: [], medicines: [{ name: 'Amlodipine', dose: null, frequency: null, originalWords: 'BP wali goli', certain: false }], allergies: null, questionsForDoctor: [], readback: '' },
+  });
+  assert.equal(b.entry[0].resource.identifier[0].value, '12345678901234');
+  const div = b.entry[2].resource.section[0].text.div;
+  assert.match(div, /Onset: Not mentioned/);
+  assert.match(div, /\? Amlodipine/);
+  assert.match(div, /Rest &lt;2 days&gt;/);
+});

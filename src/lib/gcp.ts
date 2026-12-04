@@ -1,0 +1,212 @@
+import { spawn } from 'node:child_process';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { Firestore, FieldValue } from '@google-cloud/firestore';
+import { Storage } from '@google-cloud/storage';
+import { CloudTasksClient } from '@google-cloud/tasks';
+import { GoogleAuth, OAuth2Client } from 'google-auth-library';
+import type { Card, Recap } from './haal.ts';
+
+const env = (k: string) => process.env[k] ?? '';
+const project = env('GOOGLE_CLOUD_PROJECT');
+const region = env('DATA_REGION') || 'asia-south1';
+
+export type Visit = {
+  id: string;
+  createdAt: number;
+  status: 'listening' | 'card' | 'failed' | 'confirmed';
+  danger: string | null;
+  transcript: string;
+  card: Card | null;
+  patientName?: string;
+  familyPhone?: string;
+  abhaId?: string;
+  advice?: string;
+  recap?: Recap;
+  audioPath?: string;
+  delivery?: { whatsapp: string; fhirId: string; scheduled: number; reminders: number }; // reminders = sent so far
+};
+
+const db = new Firestore({ projectId: project, ignoreUndefinedProperties: true });
+const visits = db.collection('visits');
+
+export async function createVisit(data: Partial<Visit>): Promise<string> {
+  const ref = await visits.add({ createdAt: Date.now(), status: 'listening', danger: null, transcript: '', card: null, ...data });
+  return ref.id;
+}
+
+export const updateVisit = (id: string, data: Partial<Visit>) => visits.doc(id).set(data, { merge: true });
+
+export async function getVisit(id: string): Promise<Visit | null> {
+  const snap = await visits.doc(id).get();
+  return snap.exists ? ({ id, ...snap.data() } as Visit) : null;
+}
+
+// shortcut: today's queue = last 50 visits, add a clinic/date filter when more than one clinic uses it.
+export async function listVisits(): Promise<Visit[]> {
+  const snap = await visits.orderBy('createdAt', 'desc').limit(50).get();
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Visit);
+}
+
+export const remindersSent = (id: string) => visits.doc(id).update({ 'delivery.reminders': FieldValue.increment(1) });
+
+// --- audio ---
+
+// PCM16 24 kHz mono → mp3 (browser playback) or ogg/opus (WhatsApp voice note).
+export function transcode(pcm: Buffer, format: 'mp3' | 'ogg'): Promise<Buffer> {
+  const codec = format === 'mp3' ? ['-c:a', 'libmp3lame', '-b:a', '64k', '-f', 'mp3'] : ['-c:a', 'libopus', '-b:a', '32k', '-f', 'ogg'];
+  return new Promise((resolve, reject) => {
+    const ff = spawn('ffmpeg', ['-loglevel', 'error', '-f', 's16le', '-ar', '24000', '-ac', '1', '-i', 'pipe:0', ...codec, 'pipe:1']);
+    const out: Buffer[] = [];
+    ff.stdout.on('data', (c) => out.push(c));
+    ff.on('error', reject);
+    ff.on('close', (code) => (code === 0 ? resolve(Buffer.concat(out)) : reject(new Error(`ffmpeg_exit_${code}`))));
+    ff.stdin.end(pcm);
+  });
+}
+
+const bucket = () => new Storage({ projectId: project }).bucket(env('AUDIO_BUCKET'));
+
+export async function saveAudio(path: string, mp3: Buffer) {
+  await bucket().file(path).save(mp3, { contentType: 'audio/mpeg', resumable: false });
+}
+
+export async function audioUrl(path: string): Promise<string> {
+  const [url] = await bucket().file(path).getSignedUrl({ action: 'read', expires: Date.now() + 7 * 24 * 3600 * 1000, version: 'v4' });
+  return url;
+}
+
+// --- WhatsApp Cloud API (Meta) ---
+
+const wa = (path: string) => `https://graph.facebook.com/${env('WA_API_VERSION') || 'v23.0'}/${env('WA_PHONE_NUMBER_ID')}/${path}`;
+const waAuth = () => ({ authorization: `Bearer ${env('WA_TOKEN')}` });
+export const whatsappConfigured = () => Boolean(env('WA_TOKEN') && env('WA_PHONE_NUMBER_ID'));
+
+async function waSend(to: string, body: object) {
+  const res = await fetch(wa('messages'), {
+    method: 'POST',
+    headers: { ...waAuth(), 'content-type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', to: to.replace(/\D/g, ''), ...body }),
+  });
+  if (!res.ok) throw new Error(`whatsapp_${res.status}: ${(await res.text()).slice(0, 200)}`);
+}
+
+export const sendWhatsAppText = (to: string, text: string) => waSend(to, { type: 'text', text: { body: text } });
+
+export async function sendWhatsAppVoice(to: string, ogg: Buffer) {
+  const form = new FormData();
+  form.append('messaging_product', 'whatsapp');
+  form.append('type', 'audio/ogg');
+  form.append('file', new Blob([new Uint8Array(ogg)], { type: 'audio/ogg' }), 'recap.ogg');
+  const res = await fetch(wa('media'), { method: 'POST', headers: waAuth(), body: form });
+  if (!res.ok) throw new Error(`whatsapp_media_${res.status}`);
+  const { id } = (await res.json()) as { id: string };
+  await waSend(to, { type: 'audio', audio: { id } });
+}
+
+// --- Cloud Tasks reminders ---
+
+export async function scheduleReminder(visitId: string, r: Recap['reminders'][number]) {
+  const client = new CloudTasksClient();
+  const url = `${env('PUBLIC_URL')}/api/remind`;
+  await client.createTask({
+    parent: client.queuePath(project, region, env('TASKS_QUEUE') || 'haal-reminders'),
+    task: {
+      scheduleTime: { seconds: Math.floor(Date.parse(r.atISO) / 1000) },
+      httpRequest: {
+        httpMethod: 'POST',
+        url,
+        headers: { 'content-type': 'application/json' },
+        body: Buffer.from(JSON.stringify({ visitId, text: r.textHindi })).toString('base64'),
+        oidcToken: { serviceAccountEmail: env('TASKS_SA'), audience: url },
+      },
+    },
+  });
+}
+
+// --- Cloud Healthcare API (FHIR R4) ---
+
+const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
+
+export function fhirBundle(v: Visit) {
+  const c = v.card;
+  const text = [
+    `Complaint: ${c?.mainComplaint ?? 'Not mentioned'}`,
+    `Onset: ${c?.onset ?? 'Not mentioned'}`,
+    `Medicines (patient-reported): ${c?.medicines.map((m) => `${m.certain ? '' : '? '}${m.name}`).join(', ') || 'Not mentioned'}`,
+    `Allergies: ${c?.allergies ?? 'Not mentioned'}`,
+    `Danger sign: ${v.danger ?? 'none detected'}`,
+    `Doctor's advice: ${v.advice ?? ''}`,
+  ].join('\n');
+  const esc = (s: string) => s.replace(/[&<>]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[ch]!);
+  return {
+    resourceType: 'Bundle',
+    type: 'transaction',
+    entry: [
+      {
+        fullUrl: 'urn:uuid:patient',
+        resource: {
+          resourceType: 'Patient',
+          name: [{ text: v.patientName || 'Unknown' }],
+          // ABHA number per ABDM; prototype stores it, real ABDM linking is out of scope.
+          identifier: v.abhaId ? [{ system: 'https://healthid.ndhm.gov.in', value: v.abhaId }] : [],
+        },
+        request: { method: 'POST', url: 'Patient' },
+      },
+      {
+        fullUrl: 'urn:uuid:encounter',
+        resource: { resourceType: 'Encounter', status: 'finished', class: { code: 'AMB' }, subject: { reference: 'urn:uuid:patient' } },
+        request: { method: 'POST', url: 'Encounter' },
+      },
+      {
+        resource: {
+          resourceType: 'Composition',
+          status: 'final',
+          type: { text: 'OP consultation summary (Haal)' },
+          date: new Date().toISOString(),
+          title: 'Haal visit summary',
+          author: [{ display: 'Haal clinic agent' }],
+          subject: { reference: 'urn:uuid:patient' },
+          encounter: { reference: 'urn:uuid:encounter' },
+          section: [{ title: 'Summary', text: { status: 'generated', div: `<div xmlns="http://www.w3.org/1999/xhtml"><pre>${esc(text)}</pre></div>` } }],
+        },
+        request: { method: 'POST', url: 'Composition' },
+      },
+    ],
+  };
+}
+
+export async function fileFhir(v: Visit): Promise<string> {
+  const base = `https://healthcare.googleapis.com/v1/projects/${project}/locations/${region}/datasets/${env('FHIR_DATASET') || 'haal'}/fhirStores/${env('FHIR_STORE') || 'haal-fhir'}/fhir`;
+  const client = await auth.getClient();
+  const res = await client.request<{ entry?: { response?: { location?: string } }[] }>({
+    url: base,
+    method: 'POST',
+    headers: { 'content-type': 'application/fhir+json' },
+    data: fhirBundle(v),
+  });
+  return res.data.entry?.[2]?.response?.location?.split('/_history')[0] ?? 'filed';
+}
+
+// --- access ---
+
+const digest = (s: string) => createHash('sha256').update(s).digest();
+
+// Doctor/staff screens. shortcut: one shared clinic passcode, replace with per-user sign-in before real patients.
+export function isClinic(request: Request): boolean {
+  const want = env('CLINIC_PASSCODE');
+  const got = request.headers.get('x-clinic-key') ?? '';
+  return Boolean(want) && timingSafeEqual(digest(got), digest(want));
+}
+
+// Only Cloud Tasks (signed as our service account) may trigger reminders.
+export async function isCloudTask(request: Request): Promise<boolean> {
+  const token = request.headers.get('authorization')?.replace(/^Bearer /, '');
+  if (!token || !env('TASKS_SA')) return false;
+  try {
+    const ticket = await new OAuth2Client().verifyIdToken({ idToken: token, audience: `${env('PUBLIC_URL')}/api/remind` });
+    const p = ticket.getPayload();
+    return p?.email === env('TASKS_SA') && p.email_verified === true;
+  } catch {
+    return false;
+  }
+}

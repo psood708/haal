@@ -2,19 +2,26 @@
   "name": "haal",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "next dev",
+    "dev": "node --env-file-if-exists=.env.local server.ts",
     "build": "next build",
-    "start": "next start",
+    "start": "NODE_ENV=production node server.ts",
     "lint": "eslint",
-    "test": "node --test src/lib/haal.test.mjs"
+    "test": "node --test src/lib/*.test.mjs"
   },
   "dependencies": {
-    "@ai-sdk/google": "^4.0.129",
+    "@ai-sdk/google-vertex": "^5.0.154",
+    "@google-cloud/firestore": "^9.4.1",
+    "@google-cloud/storage": "^9.0.0",
+    "@google-cloud/tasks": "^7.3.1",
+    "@google/genai": "^3.7.0",
     "ai": "^7.0.184",
+    "google-auth-library": "^11.3.4",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "ws": "^8.23.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -22,6 +29,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/ws": "^8.18.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
