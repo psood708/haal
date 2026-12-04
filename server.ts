@@ -14,6 +14,7 @@ const MAX_SESSION_MS = 10 * 60 * 1000;
 const MAX_FRAME = 64 * 1024;
 const MAX_LIVE = 5; // open Gemini sessions per instance; Cloud Run --max-instances caps the total
 const IDLE_MS = 60 * 1000; // a session that sends no audio this long is closed
+const AUDIO_BPS = 32000; // 16 kHz PCM16 = real-time speech; Live bills by audio length
 let live = 0;
 
 const genai = () => new GoogleGenAI({ vertexai: true, project: process.env.GOOGLE_CLOUD_PROJECT, location: process.env.LIVE_LOCATION || 'us-central1' });
@@ -50,6 +51,8 @@ async function relay(ws: WebSocket, lang: Lang) {
   const close = () => { session?.close(); if (ws.readyState === ws.OPEN) ws.close(); };
   const timer = setTimeout(close, MAX_SESSION_MS);
   const idle = setTimeout(close, IDLE_MS);
+  const started = Date.now();
+  let audioBytes = 0;
   live++;
   ws.once('close', () => { live--; clearTimeout(timer); clearTimeout(idle); session?.close(); });
 
@@ -123,6 +126,9 @@ async function relay(ws: WebSocket, lang: Lang) {
   ws.on('message', (data, isBinary) => {
     if (isBinary) {
       idle.refresh();
+      audioBytes += (data as Buffer).length;
+      // Allow 2x real time plus a 10 s burst; anything faster is a script buying billed audio.
+      if (audioBytes > ((Date.now() - started) / 1000) * AUDIO_BPS * 2 + AUDIO_BPS * 10) return close();
       session?.sendRealtimeInput({ audio: { data: (data as Buffer).toString('base64'), mimeType: 'audio/pcm;rate=16000' } });
       return;
     }

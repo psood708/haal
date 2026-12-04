@@ -12,7 +12,6 @@ const genai = () => new GoogleGenAI({ vertexai: true, project, location: 'global
 export const CARD_MODEL = process.env.CARD_MODEL ?? 'gemini-3.5-flash';
 export const TTS_MODEL = process.env.TTS_MODEL ?? 'gemini-3.1-flash-tts-preview';
 
-export const aiConfigured = () => Boolean(project);
 
 export async function summarize(transcript: string): Promise<Card> {
   const { output } = await generateText({

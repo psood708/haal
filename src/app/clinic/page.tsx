@@ -9,6 +9,7 @@ function status(v: Visit): [string, string] {
   if (v.danger) return [`Danger: “${v.danger}” · staff alerted`, 'bg-red-600'];
   if (v.status === 'confirmed') return [`Recap ${v.delivery?.whatsapp === 'sent' ? 'sent to family' : 'ready'}`, 'bg-ink-3'];
   if (v.status === 'card') return v.card?.medicines.some((m) => !m.certain) ? ['Card ready · medicine unclear', 'bg-amber-500'] : ['Card ready', 'bg-teal-600'];
+  if (v.status === 'confirming') return ['Sending recap…', 'bg-teal-600'];
   if (v.status === 'failed') return ['Summary failed · see words', 'bg-amber-500'];
   return ['Listening…', 'haal-pulse bg-teal-600'];
 }

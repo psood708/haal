@@ -13,7 +13,7 @@ const region = env('DATA_REGION') || 'asia-south1';
 export type Visit = {
   id: string;
   createdAt: number;
-  status: 'listening' | 'card' | 'failed' | 'confirmed';
+  status: 'listening' | 'card' | 'failed' | 'confirming' | 'confirmed';
   danger: string | null;
   transcript: string;
   card: Card | null;
@@ -31,7 +31,8 @@ const db = new Firestore({ projectId: project, ignoreUndefinedProperties: true }
 const visits = db.collection('visits');
 
 export async function createVisit(data: Partial<Visit>): Promise<string> {
-  const ref = await visits.add({ createdAt: Date.now(), status: 'listening', danger: null, transcript: '', card: null, ...data });
+  // expireAt: Firestore's TTL policy deletes the visit (health data) 30 days after it was made.
+  const ref = await visits.add({ createdAt: Date.now(), expireAt: new Date(Date.now() + 30 * 24 * 3600 * 1000), status: 'listening', danger: null, transcript: '', card: null, ...data });
   return ref.id;
 }
 
@@ -47,6 +48,17 @@ export async function listVisits(): Promise<Visit[]> {
   const snap = await visits.orderBy('createdAt', 'desc').limit(50).get();
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Visit);
 }
+
+// Atomically flips a carded visit to "confirming", so two Confirm clicks can't both send to the family.
+export const claimVisit = (id: string) =>
+  db.runTransaction(async (t): Promise<(Visit & { card: Card }) | 'missing' | 'busy'> => {
+    const ref = visits.doc(id);
+    const v = (await t.get(ref)).data() as Visit | undefined;
+    if (!v?.card) return 'missing';
+    if (v.status === 'confirming' || v.status === 'confirmed') return 'busy';
+    t.update(ref, { status: 'confirming' });
+    return { ...v, card: v.card, id };
+  });
 
 export const remindersSent = (id: string) => visits.doc(id).update({ 'delivery.reminders': FieldValue.increment(1) });
 

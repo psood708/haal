@@ -1,5 +1,5 @@
 import { makeRecap, speak } from '@/lib/ai';
-import { fileFhir, getVisit, isClinic, saveAudio, scheduleReminder, sendWhatsAppText, sendWhatsAppVoice, transcode, updateVisit, whatsappConfigured, type Visit } from '@/lib/gcp';
+import { claimVisit, fileFhir, isClinic, saveAudio, scheduleReminder, sendWhatsAppText, sendWhatsAppVoice, transcode, updateVisit, whatsappConfigured, type Visit } from '@/lib/gcp';
 import { LANGS, unsupportedNumbers } from '@/lib/haal';
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -17,9 +17,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (familyPhone && !/^\+?\d{10,15}$/.test(familyPhone)) return Response.json({ ok: false, reason: 'bad_phone' }, { status: 400 });
   if (abhaId && abhaId.length !== 14) return Response.json({ ok: false, reason: 'bad_abha' }, { status: 400 });
 
-  const visit = await getVisit(id);
-  if (!visit?.card) return Response.json({ ok: false, reason: 'no_card' }, { status: 404 });
-  if (visit.status === 'confirmed') return Response.json({ ok: false, reason: 'already_confirmed' }, { status: 409 }); // no double WhatsApp
+  const visit = await claimVisit(id);
+  if (visit === 'missing') return Response.json({ ok: false, reason: 'no_card' }, { status: 404 });
+  if (visit === 'busy') return Response.json({ ok: false, reason: 'already_confirmed' }, { status: 409 }); // no double WhatsApp
+  const release = () => updateVisit(id, { status: visit.status }); // nothing was sent: let the doctor try again
 
   const lang = visit.lang ?? 'hi';
   let recap;
@@ -27,10 +28,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     recap = await makeRecap(visit.card, advice, lang);
   } catch (e) {
     console.error('[haal] recap failed:', e instanceof Error ? e.name : 'unknown');
+    await release();
     return Response.json({ ok: false, reason: 'ai_failed' }, { status: 502 });
   }
   const invented = unsupportedNumbers(recap.recapText + ' ' + recap.todo.join(' '), advice);
-  if (invented.length) return Response.json({ ok: false, reason: 'recap_mismatch', invented }, { status: 422 });
+  if (invented.length) {
+    await release();
+    return Response.json({ ok: false, reason: 'recap_mismatch', invented }, { status: 422 });
+  }
 
   // Demo knob: an extra reminder N minutes out so the judges see one arrive.
   const demoMin = Number(process.env.DEMO_REMINDER_MINUTES);
