@@ -45,5 +45,4 @@ Best in Chrome (Hindi speech voice). Demo data only; nothing is stored on a serv
 
 - `src/lib/haal.ts` — danger check, yes/no parsing, card schema, AI rules, grounding
 - `src/lib/haal.test.mjs` — unit tests
-- `src/app/api/summarize/route.ts` — AI call with input validation and timeout
 - `src/app/page.tsx` — voice flow and doctor card

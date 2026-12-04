@@ -4,7 +4,7 @@ import { Firestore, FieldValue } from '@google-cloud/firestore';
 import { Storage } from '@google-cloud/storage';
 import { CloudTasksClient } from '@google-cloud/tasks';
 import { GoogleAuth, OAuth2Client } from 'google-auth-library';
-import type { Card, Recap } from './haal.ts';
+import type { Card, Lang, Recap } from './haal.ts';
 
 const env = (k: string) => process.env[k] ?? '';
 const project = env('GOOGLE_CLOUD_PROJECT');
@@ -17,6 +17,7 @@ export type Visit = {
   danger: string | null;
   transcript: string;
   card: Card | null;
+  lang?: Lang; // missing on visits made before languages were added → Hindi
   patientName?: string;
   familyPhone?: string;
   abhaId?: string;
@@ -116,7 +117,7 @@ export async function scheduleReminder(visitId: string, r: Recap['reminders'][nu
         httpMethod: 'POST',
         url,
         headers: { 'content-type': 'application/json' },
-        body: Buffer.from(JSON.stringify({ visitId, text: r.textHindi })).toString('base64'),
+        body: Buffer.from(JSON.stringify({ visitId, text: r.text })).toString('base64'),
         oidcToken: { serviceAccountEmail: env('TASKS_SA'), audience: url },
       },
     },

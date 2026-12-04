@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import next from 'next';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { GoogleGenAI, Modality, type LiveServerMessage, type Session } from '@google/genai';
-import { checkDanger, LIVE_PROMPT } from './src/lib/haal.ts';
+import { checkDanger, isLang, livePrompt, type Lang } from './src/lib/haal.ts';
 import { summarize } from './src/lib/ai.ts';
 import { createVisit, updateVisit } from './src/lib/gcp.ts';
 
@@ -24,13 +24,16 @@ httpServer.on('request', (req, res) => handle(req, res));
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_FRAME });
 httpServer.on('upgrade', (req, socket, head) => {
-  if (req.url?.startsWith('/live')) wss.handleUpgrade(req, socket, head, (ws) => relay(ws));
+  if (req.url?.startsWith('/live')) {
+    const lang = new URL(req.url, 'http://x').searchParams.get('lang');
+    wss.handleUpgrade(req, socket, head, (ws) => relay(ws, isLang(lang) ? lang : 'hi'));
+  }
   else nextUpgrade(req, socket, head); // dev HMR
 });
 
 const send = (ws: WebSocket, msg: object) => ws.readyState === ws.OPEN && ws.send(JSON.stringify(msg));
 
-async function relay(ws: WebSocket) {
+async function relay(ws: WebSocket, lang: Lang) {
   let transcript = '';
   let danger: string | null = null;
   let finished = false;
@@ -81,13 +84,13 @@ async function relay(ws: WebSocket) {
   }
 
   try {
-    visitId = await createVisit({});
+    visitId = await createVisit({ lang });
     send(ws, { type: 'visit', id: visitId });
     session = await genai().live.connect({
       model: LIVE_MODEL,
       config: {
         responseModalities: [Modality.AUDIO],
-        systemInstruction: LIVE_PROMPT,
+        systemInstruction: livePrompt(lang),
         inputAudioTranscription: {},
         outputAudioTranscription: {},
         tools: [{ functionDeclarations: [{ name: 'finish_intake', description: 'Call once the story is read back and follow-ups are done. Sends the card to the doctor.' }] }],

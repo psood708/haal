@@ -23,7 +23,7 @@ test('FHIR bundle carries ABHA id, gaps as "Not mentioned", and escapes HTML', (
   const b = fhirBundle({
     id: 'v1', createdAt: 0, status: 'confirmed', danger: null, transcript: '', abhaId: '12345678901234', patientName: 'Test Patient',
     advice: 'Rest <2 days>',
-    card: { mainComplaint: 'Fever', onset: null, severity: null, timeline: [], medicines: [{ name: 'Amlodipine', dose: null, frequency: null, originalWords: 'BP wali goli', certain: false }], allergies: null, questionsForDoctor: [], readback: '' },
+    card: { mainComplaint: 'Fever', onset: null, severity: null, timeline: [], medicines: [{ name: 'Amlodipine', dose: null, frequency: null, originalWords: 'BP wali goli', certain: false }], allergies: null, questionsForDoctor: [] },
   });
   assert.equal(b.entry[0].resource.identifier[0].value, '12345678901234');
   const div = b.entry[2].resource.section[0].text.div;

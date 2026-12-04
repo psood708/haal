@@ -16,9 +16,17 @@ class Pcm extends AudioWorkletProcessor {
 }
 registerProcessor('pcm', Pcm);`;
 
+// Call straight from the tap: the AudioContext must be created before any await, or browsers start it suspended (silent mic).
 export async function startMic(onChunk: (pcm: ArrayBuffer) => void): Promise<() => void> {
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
   const ctx = new AudioContext({ sampleRate: 16000 }); // browser resamples the mic for us
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  } catch (e) {
+    ctx.close();
+    throw e;
+  }
+  await ctx.resume(); // in case the permission prompt took long enough for the context to suspend
   const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
   await ctx.audioWorklet.addModule(url);
   URL.revokeObjectURL(url);

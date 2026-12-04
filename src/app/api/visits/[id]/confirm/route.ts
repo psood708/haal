@@ -1,6 +1,6 @@
-import { makeRecap, speakHindi } from '@/lib/ai';
+import { makeRecap, speak } from '@/lib/ai';
 import { fileFhir, getVisit, isClinic, saveAudio, scheduleReminder, sendWhatsAppText, sendWhatsAppVoice, transcode, updateVisit, whatsappConfigured, type Visit } from '@/lib/gcp';
-import { unsupportedDoses } from '@/lib/haal';
+import { LANGS, unsupportedNumbers } from '@/lib/haal';
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -21,14 +21,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!visit?.card) return Response.json({ ok: false, reason: 'no_card' }, { status: 404 });
   if (visit.status === 'confirmed') return Response.json({ ok: false, reason: 'already_confirmed' }, { status: 409 }); // no double WhatsApp
 
+  const lang = visit.lang ?? 'hi';
   let recap;
   try {
-    recap = await makeRecap(visit.card, advice);
+    recap = await makeRecap(visit.card, advice, lang);
   } catch (e) {
     console.error('[haal] recap failed:', e instanceof Error ? e.name : 'unknown');
     return Response.json({ ok: false, reason: 'ai_failed' }, { status: 502 });
   }
-  const invented = unsupportedDoses(recap.recapHindi + ' ' + recap.todo.join(' '), advice);
+  const invented = unsupportedNumbers(recap.recapText + ' ' + recap.todo.join(' '), advice);
   if (invented.length) return Response.json({ ok: false, reason: 'recap_mismatch', invented }, { status: 422 });
 
   // Demo knob: an extra reminder N minutes out so the judges see one arrive.
@@ -41,7 +42,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   let pcm: Buffer | null = null;
   let audioPath = '';
   try {
-    pcm = await speakHindi(recap.recapHindi);
+    pcm = await speak(recap.recapText, lang);
     audioPath = `recaps/${id}.mp3`;
     await saveAudio(audioPath, await transcode(pcm, 'mp3'));
   } catch (e) {
@@ -58,7 +59,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (familyPhone && whatsappConfigured()) {
     try {
       const link = `${process.env.PUBLIC_URL}/v/${id}`;
-      await sendWhatsAppText(familyPhone, `🩺 हाल: ${patientName || 'आपके परिवार'} की आज की डॉक्टर विज़िट\n\n${recap.recapHindi}\n\nTo do:\n${recap.todo.map((t) => `☐ ${t}`).join('\n')}\n\nसुनें: ${link}`);
+      await sendWhatsAppText(familyPhone, `🩺 Haal · ${LANGS[lang].visit}${patientName ? ` · ${patientName}` : ''}\n\n${recap.recapText}\n\nTo do:\n${recap.todo.map((t) => `☐ ${t}`).join('\n')}\n\n${LANGS[lang].listen}: ${link}`);
       if (pcm) await sendWhatsAppVoice(familyPhone, await transcode(pcm, 'ogg'));
       delivery.whatsapp = 'sent';
     } catch (e) {

@@ -124,7 +124,7 @@ function VisitPanel({ visit, clinicKey }: { visit: Visit; clinicKey: string }) {
       {visit.status === 'confirmed' ? (
         <div className="flex flex-col gap-3 rounded-2xl bg-card p-6 ring-1 ring-line">
           <h2 className="text-xl font-medium">Recap sent</h2>
-          <p className="text-lg" lang="hi">{visit.recap?.recapHindi}</p>
+          <p className="text-lg" lang={visit.lang ?? 'hi'}>{visit.recap?.recapText}</p>
           <ul className="list-disc pl-6">{visit.recap?.todo.map((t) => <li key={t}>{t}</li>)}</ul>
           <p className="border-t border-line pt-3 text-sm tabular-nums text-ink-2">
             WhatsApp: {visit.delivery?.whatsapp ?? '—'} · FHIR: {visit.delivery?.fhirId || 'not filed'} · Reminders: {visit.delivery?.reminders ?? 0}/{visit.delivery?.scheduled ?? 0} sent ·{' '}
