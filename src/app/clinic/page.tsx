@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import type { Visit } from '@/lib/gcp';
 import { DoctorCard, Token } from '../DoctorCard';
 
@@ -127,8 +128,9 @@ function VisitPanel({ visit, clinicKey }: { visit: Visit; clinicKey: string }) {
           <h2 className="text-xl font-medium">Recap sent</h2>
           <p className="text-lg" lang={visit.lang ?? 'hi'}>{visit.recap?.recapText}</p>
           <ul className="list-disc pl-6">{visit.recap?.todo.map((t) => <li key={t}>{t}</li>)}</ul>
+          <RecapQR id={visit.id} />
           <p className="border-t border-line pt-3 text-sm tabular-nums text-ink-2">
-            WhatsApp: {visit.delivery?.whatsapp ?? '—'} · FHIR: {visit.delivery?.fhirId || 'not filed'} · Reminders: {visit.delivery?.reminders ?? 0}/{visit.delivery?.scheduled ?? 0} sent ·{' '}
+            WhatsApp: {visit.delivery?.whatsapp ?? '—'} · Telegram: {visit.telegramChats?.length ?? 0} joined · FHIR: {visit.delivery?.fhirId || 'not filed'} · Reminders: {visit.delivery?.reminders ?? 0}/{visit.delivery?.scheduled ?? 0} sent ·{' '}
             <a className="text-teal-800 underline underline-offset-4" href={`/v/${visit.id}`} target="_blank">patient recap page</a>
           </p>
         </div>
@@ -149,5 +151,19 @@ function VisitPanel({ visit, clinicKey }: { visit: Visit; clinicKey: string }) {
         </form>
       )}
     </div>
+  );
+}
+
+// Family scans this to open the recap (voice note + Telegram reminders). Generated in the browser: the link never goes to a third party.
+function RecapQR({ id }: { id: string }) {
+  const [svg, setSvg] = useState('');
+  useEffect(() => { QRCode.toString(`${location.origin}/v/${id}`, { type: 'svg', margin: 1 }).then(setSvg).catch(() => setSvg('')); }, [id]);
+  if (!svg) return null;
+  return (
+    <figure className="flex items-center gap-4 border-t border-line pt-3">
+      {/* svg comes from the qrcode library, not from user input */}
+      <div role="img" aria-label="QR code for the family recap page" className="size-40 shrink-0 bg-white" dangerouslySetInnerHTML={{ __html: svg }} />
+      <figcaption className="text-base text-ink-2">Show this to the family: scan for the recap, voice note and reminders on Telegram.</figcaption>
+    </figure>
   );
 }

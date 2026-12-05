@@ -25,6 +25,7 @@ export type Visit = {
   recap?: Recap;
   audioPath?: string;
   delivery?: { whatsapp: string; fhirId: string; scheduled: number; reminders: number }; // reminders = sent so far
+  telegramChats?: number[]; // family members who tapped Start in the Haal bot for this visit
 };
 
 const db = new Firestore({ projectId: project, ignoreUndefinedProperties: true });
@@ -61,6 +62,8 @@ export const claimVisit = (id: string) =>
   });
 
 export const remindersSent = (id: string) => visits.doc(id).update({ 'delivery.reminders': FieldValue.increment(1) });
+
+export const addTelegramChat = (id: string, chat: number) => visits.doc(id).update({ telegramChats: FieldValue.arrayUnion(chat) });
 
 // --- audio ---
 
@@ -115,6 +118,22 @@ export async function sendWhatsAppVoice(to: string, ogg: Buffer) {
   const { id } = (await res.json()) as { id: string };
   await waSend(to, { type: 'audio', audio: { id } });
 }
+
+// --- Telegram Bot API (no business verification; family opts in by tapping Start) ---
+
+export const telegramConfigured = () => Boolean(env('TG_TOKEN') && env('TG_BOT'));
+
+async function tg(method: string, body: object) {
+  const res = await fetch(`https://api.telegram.org/bot${env('TG_TOKEN')}/${method}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`telegram_${method}_${res.status}`); // never echo the URL: it holds the token
+}
+
+export const sendTelegram = (chat: number, text: string) => tg('sendMessage', { chat_id: chat, text: text.slice(0, 4096) });
+export const sendTelegramAudio = (chat: number, url: string) => tg('sendAudio', { chat_id: chat, audio: url, title: 'Haal recap' }); // Telegram fetches the signed URL itself
 
 // --- Cloud Tasks reminders ---
 
@@ -216,6 +235,9 @@ export function isMetaSignature(rawBody: string, header: string | null): boolean
   if (!secret || !header?.startsWith('sha256=')) return false;
   return sameSecret(header.slice(7), createHmac('sha256', secret).update(rawBody).digest('hex'));
 }
+
+// Telegram sends the secret_token given to setWebhook in this header. Fails closed without a secret.
+export const isTelegram = (request: Request) => sameSecret(request.headers.get('x-telegram-bot-api-secret-token') ?? '', env('TG_SECRET'));
 
 // Patient devices carry this key; without it /live never opens a paid Gemini session.
 export const isKiosk = (key: string) => sameSecret(key, env('KIOSK_KEY'));

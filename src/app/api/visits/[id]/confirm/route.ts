@@ -1,6 +1,6 @@
 import { makeRecap, speak } from '@/lib/ai';
-import { claimVisit, fileFhir, isClinic, saveAudio, scheduleReminder, sendWhatsAppText, sendWhatsAppVoice, transcode, updateVisit, whatsappConfigured, type Visit } from '@/lib/gcp';
-import { LANGS, unsupportedNumbers } from '@/lib/haal';
+import { claimVisit, fileFhir, telegramConfigured, isClinic, saveAudio, scheduleReminder, sendWhatsAppText, sendWhatsAppVoice, transcode, updateVisit, whatsappConfigured, type Visit } from '@/lib/gcp';
+import { recapMessage, unsupportedNumbers } from '@/lib/haal';
 
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -63,14 +63,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   if (familyPhone && whatsappConfigured()) {
     try {
-      const link = `${process.env.PUBLIC_URL}/v/${id}`;
-      await sendWhatsAppText(familyPhone, `🩺 Haal · ${LANGS[lang].visit}${patientName ? ` · ${patientName}` : ''}\n\n${recap.recapText}\n\nTo do:\n${recap.todo.map((t) => `☐ ${t}`).join('\n')}\n\n${LANGS[lang].listen}: ${link}`);
+      await sendWhatsAppText(familyPhone, recapMessage(recap, lang, `${process.env.PUBLIC_URL}/v/${id}`, patientName));
       if (pcm) await sendWhatsAppVoice(familyPhone, await transcode(pcm, 'ogg'));
       delivery.whatsapp = 'sent';
     } catch (e) {
       delivery.whatsapp = 'failed';
       console.error('[haal] whatsapp failed:', e instanceof Error ? e.message.slice(0, 200) : 'unknown');
     }
+  }
+  // Telegram families subscribe later (QR → recap page → Start), so reminders are queued whenever Telegram is set up.
+  if ((familyPhone && whatsappConfigured()) || telegramConfigured()) {
     for (const r of recap.reminders) {
       try { await scheduleReminder(id, r); delivery.scheduled++; } catch (e) { console.error('[haal] task failed:', e instanceof Error ? e.message.slice(0, 120) : 'unknown'); }
     }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { fhirBundle, isCloudTask, isClinic, isKiosk, isMetaSignature } from './gcp.ts';
+import { fhirBundle, isCloudTask, isClinic, isKiosk, isMetaSignature, isTelegram } from './gcp.ts';
 
 const req = (headers) => new Request('http://x/api/visits', { headers });
 
@@ -52,4 +52,14 @@ test('FHIR bundle carries ABHA id, gaps as "Not mentioned", and escapes HTML', (
   assert.match(div, /Onset: Not mentioned/);
   assert.match(div, /\? Amlodipine/);
   assert.match(div, /Rest &lt;2 days&gt;/);
+});
+
+test('Telegram webhook needs the exact secret token, and fails closed when none is configured', () => {
+  const tg = (v) => new Request('http://x/api/telegram', { headers: v === undefined ? {} : { 'x-telegram-bot-api-secret-token': v } });
+  delete process.env.TG_SECRET;
+  assert.equal(isTelegram(tg('')), false);
+  process.env.TG_SECRET = 'tg-secret';
+  assert.equal(isTelegram(tg(undefined)), false);
+  assert.equal(isTelegram(tg('tg-secre')), false);
+  assert.equal(isTelegram(tg('tg-secret')), true);
 });
