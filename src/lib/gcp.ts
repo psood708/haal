@@ -196,8 +196,9 @@ export async function fileFhir(v: Visit): Promise<string> {
     method: 'POST',
     headers: { 'content-type': 'application/fhir+json' },
     data: fhirBundle(v),
+    responseType: 'json', // the store replies application/fhir+json, which is not parsed as JSON by default
   });
-  return res.data.entry?.[2]?.response?.location?.split('/_history')[0] ?? 'filed';
+  return res.data.entry?.[2]?.response?.location?.split('/fhir/').pop()?.split('/_history')[0] ?? 'filed'; // e.g. Composition/<id>
 }
 
 // --- access ---
