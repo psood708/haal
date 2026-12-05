@@ -1,5 +1,6 @@
 // Next.js + a WebSocket relay to Gemini Live. Browser never holds Google credentials; the relay runs the danger rules.
 import { createServer } from 'node:http';
+import { setTimeout as sleep } from 'node:timers/promises';
 import next from 'next';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { GoogleGenAI, Modality, type LiveServerMessage, type Session } from '@google/genai';
@@ -47,6 +48,7 @@ async function relay(ws: WebSocket, lang: Lang) {
   let finished = false;
   let session: Session | null = null;
   let visitId = '';
+  let lastHeard = 0;
 
   const close = () => { session?.close(); if (ws.readyState === ws.OPEN) ws.close(); };
   const timer = setTimeout(close, MAX_SESSION_MS);
@@ -60,7 +62,15 @@ async function relay(ws: WebSocket, lang: Lang) {
     if (finished) return;
     finished = true;
     send(ws, { type: 'thinking' });
+    // Live sends the patient's words only once it decides their turn is over, so a quick "Done" tap would summarize nothing.
+    // End the audio stream to make it transcribe now, then wait until the words stop arriving (min 1.5 s, max 5 s).
+    if (!callId) {
+      session?.sendRealtimeInput({ audioStreamEnd: true });
+      const t0 = Date.now();
+      while (Date.now() - t0 < 5000 && (Date.now() - t0 < 1500 || Date.now() - lastHeard < 1200)) await sleep(200);
+    }
     try {
+      if (!transcript.trim()) throw new Error('empty_transcript'); // a blank card would read as "patient said nothing"
       const card = await summarize(transcript.trim());
       await updateVisit(visitId, { status: 'card', card, transcript: transcript.trim() });
       send(ws, { type: 'card', card });
@@ -77,6 +87,7 @@ async function relay(ws: WebSocket, lang: Lang) {
     const heard = sc?.inputTranscription?.text;
     if (heard) {
       transcript += heard;
+      lastHeard = Date.now();
       send(ws, { type: 'heard', text: heard });
       // Rules run on the whole transcript so a phrase split across chunks still matches.
       const hit = danger ? null : checkDanger(transcript);
