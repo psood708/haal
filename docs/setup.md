@@ -107,6 +107,8 @@ Open `http://localhost:3123/?k=<KIOSK_KEY>` once to set up the browser, then `ht
 
 The patient page opens its voice connection at `NEXT_PUBLIC_LIVE_HOST` in the `Dockerfile`. If your Cloud Run URL is different, change it there first. It lets the page also work behind the `haal-live.vercel.app` proxy, since Vercel can't carry WebSockets.
 
+The proxy is `vercel/vercel.json` (every path rewritten to Cloud Run). Change its URL with your Cloud Run URL, then deploy it with `cd vercel && vercel deploy --prod --yes`.
+
 First deploy (sets everything):
 
 ```bash
