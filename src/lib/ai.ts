@@ -44,6 +44,7 @@ export async function speak(text: string, lang: Lang): Promise<Buffer> {
     model: TTS_MODEL,
     contents: [{ role: 'user', parts: [{ text: `Read slowly and clearly, like a kind nurse talking to an elderly patient:\n${text}` }] }],
     config: {
+      httpOptions: { timeout: 30000 }, // on timeout Confirm still sends the recap, without voice
       responseModalities: [Modality.AUDIO],
       speechConfig: { languageCode: LANGS[lang].bcp, voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Kore' } } },
     },

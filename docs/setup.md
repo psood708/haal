@@ -16,7 +16,7 @@ No secret values are written here; each step says where to read them.
 | Audio bucket | `gs://haal-gemini-2026-recaps`, public access blocked, files deleted after 8 days |
 | Reminders queue | Cloud Tasks `haal-reminders`, asia-south1 |
 | FHIR store | dataset `haal`, store `haal-fhir` (R4), asia-south1 |
-| Secrets | `clinic-passcode`, `kiosk-key`, `wa-token`, `wa-verify-token`, `tg-secret`; `wa-app-secret` and `tg-token` once set up |
+| Secrets | `clinic-passcode`, `kiosk-key`, `tg-token`, `tg-secret` |
 | Budget | `haal-gemini-2026 monthly`, ₹1,000, emails at 50 / 90 / 100 % and at forecast 100 % |
 | Models | Live `gemini-3.8-live` (us-central1), card and recap `gemini-3.5-flash` (global), voice `gemini-3.1-flash-tts-preview` (global) |
 
@@ -99,11 +99,13 @@ CLINIC_PASSCODE=<value of the clinic-passcode secret>
 KIOSK_KEY=<value of the kiosk-key secret>
 ```
 
-The other lines in `.env.example` already have the right defaults. Leave `WA_TOKEN` and `WA_PHONE_NUMBER_ID` empty until step 8.
+The other lines in `.env.example` already have the right defaults. Leave the `TG_` lines empty until step 8.
 
 Open `http://localhost:3123/?k=<KIOSK_KEY>` once to set up the browser, then `http://localhost:3123`.
 
 ## 6. Deploy to Cloud Run
+
+The patient page opens its voice connection at `NEXT_PUBLIC_LIVE_HOST` in the `Dockerfile`. If your Cloud Run URL is different, change it there first. It lets the page also work behind the `haal-live.vercel.app` proxy, since Vercel can't carry WebSockets.
 
 First deploy (sets everything):
 
@@ -131,33 +133,9 @@ gcloud run deploy haal --source . --region asia-south1 --quiet
   The key is saved on the device and removed from the address bar. Without it the screen says the device is not set up.
   Then the patient taps their language, allows the microphone, and talks. The bars next to "listening" move when their voice is picked up.
 - **Doctor**: open `/clinic` and enter the clinic passcode. The queue refreshes every 3 s. Open a visit, type the advice, confirm.
-- **Family**: gets a WhatsApp message (step 8) with a link to `/v/<visit id>`: the recap text and a voice note in the patient's language.
+- **Family**: scans the QR code on the clinic screen after Confirm. It opens `/v/<visit id>`: the recap text and a voice note in the patient's language, plus a button for reminders on Telegram (step 8).
 
-## 8. WhatsApp (Meta accepts messages but has not delivered them yet)
-
-1. In Meta for Developers, create an app with WhatsApp, and note the test number's **Phone number ID** and a **token**.
-2. Add the family phone (your phone, for a demo) as a test recipient, and send any message from it to the test number first.
-   Without that, Meta blocks the first message unless you use an approved template.
-3. Store the token and tell the service:
-
-```bash
-printf '%s' '<TOKEN>' | gcloud secrets create wa-token --data-file=-
-gcloud run services update haal --region asia-south1 \
-  --update-secrets WA_TOKEN=wa-token:latest --update-env-vars WA_PHONE_NUMBER_ID=<PHONE_NUMBER_ID>
-```
-
-Delivery reports: the webhook `/api/whatsapp` logs Meta's status and error code (never message text). Store the app secret
-(Meta → App settings → Basic) and point Meta's webhook at it:
-
-```bash
-printf '%s' '<APP_SECRET>' | gcloud secrets create wa-app-secret --data-file=-
-gcloud run services update haal --region asia-south1 --update-secrets WA_APP_SECRET=wa-app-secret:latest
-# Meta → WhatsApp → Configuration → Webhook: URL https://haal-414957547511.asia-south1.run.app/api/whatsapp,
-# verify token = gcloud secrets versions access latest --secret=wa-verify-token; subscribe to "messages".
-gcloud logging read 'textPayload:"whatsapp status"' --limit 10 --format='value(timestamp,textPayload)'
-```
-
-## 8b. QR code and Telegram (works without Meta)
+## 8. QR code and Telegram (family recap and reminders)
 
 After the doctor confirms, the clinic screen shows a QR code for the recap page `/v/<visit id>` (made in the browser, the
 link goes to no third party). The family scans it, hears the voice note, and can tap **Get medicine reminders on Telegram**,
@@ -181,8 +159,8 @@ curl -s "https://api.telegram.org/bot$(gcloud secrets versions access latest --s
   --data-urlencode allowed_updates='["message"]'
 ```
 
-Reminders (Cloud Tasks) are scheduled when Telegram is set up, or when WhatsApp is set up and the doctor entered a family phone.
-At reminder time they go to every channel the family has; nobody subscribed means nothing is sent.
+Reminders (Cloud Tasks) are scheduled when Telegram is set up. At reminder time they go to every family member who tapped Start;
+nobody subscribed means nothing is sent.
 
 ## 9. Cost and security guards
 
@@ -197,7 +175,7 @@ At reminder time they go to every channel the family has; nobody subscribed mean
 | Narrow IAM | The app account can only act as itself; the build account has `run.builder`, not Editor. |
 | Retention | Visits deleted after 30 days, audio after 8. The FHIR record is kept (it is the medical record). |
 | Confirm is atomic | Two Confirm clicks can't send the family two messages. |
-| Webhook secrets | `/api/whatsapp` checks Meta's signature, `/api/telegram` checks the secret token; both refuse everything when unset. |
+| Webhook secret | `/api/telegram` checks Telegram's secret token header and refuses everything when it is unset. |
 | Headers, non-root container | Clickjacking the clinic screen, leaking recap URLs in the Referer header, running as root. |
 
 ## 10. Rotate a secret

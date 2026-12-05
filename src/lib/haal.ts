@@ -118,7 +118,7 @@ export const recapSchema = z.object({
 
 export type Recap = z.infer<typeof recapSchema>;
 
-// The family message, same on WhatsApp and Telegram.
+// The family message sent by the Telegram bot.
 export const recapMessage = (recap: Recap, lang: Lang, link: string, patientName?: string) =>
   `🩺 Haal · ${LANGS[lang].visit}${patientName ? ` · ${patientName}` : ''}\n\n${recap.recapText}\n\nTo do:\n${recap.todo.map((t) => `☐ ${t}`).join('\n')}\n\n${LANGS[lang].listen}: ${link}`;
 
@@ -129,9 +129,13 @@ Rules:
 - No diagnosis beyond what the doctor wrote.`;
 
 // Keep only reminders in the future and within 30 days; cap the count so a bad model output can't flood a family's phone.
+// A time with no offset is India time: servers run on UTC and would fire it 5.5 h late.
 export function sanitizeReminders(reminders: Recap['reminders'], now = Date.now()): Recap['reminders'] {
   const max = now + 30 * 24 * 3600 * 1000;
-  return reminders.filter((r) => { const t = Date.parse(r.atISO); return t > now && t < max; }).slice(0, 10);
+  return reminders
+    .map((r) => (/(Z|[+-]\d\d:?\d\d)$/i.test(r.atISO) ? r : { ...r, atISO: `${r.atISO}+05:30` }))
+    .filter((r) => { const t = Date.parse(r.atISO); return t > now && t < max; })
+    .slice(0, 10);
 }
 
 // Indian-script digits → 0-9. Devanagari, Bengali, Tamil and Telugu zeros all sit at offset 6 of their Unicode block.
@@ -146,4 +150,10 @@ export function unsupportedNumbers(recap: string, advice: string): string[] {
   // Doctors write "twice a day"; recaps say "2 முறை". Count the word forms as written numbers.
   const allowed = new Set(nums(advice.toLowerCase().replace(/[a-z]+/g, (w) => WORDS[w] ?? w)));
   return [...new Set(nums(recap))].filter((n) => !allowed.has(n));
+}
+
+// Clinic search box. Token as shown (#AB12, with or without #), name, complaint, medicines or the danger phrase; needle is lower-case.
+export function matchesVisit(v: { id: string; patientName?: string; danger?: string | null; card?: Card | null }, needle: string) {
+  const hay = [`#${v.id.slice(-4)}`, v.patientName, v.card?.mainComplaint, v.danger, ...(v.card?.medicines.map((m) => m.name) ?? [])];
+  return hay.some((s) => s?.toLowerCase().includes(needle));
 }

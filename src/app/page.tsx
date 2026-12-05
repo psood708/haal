@@ -61,7 +61,7 @@ export default function Home() {
 
   function liveDown() {
     stopMic.current?.();
-    setPhase((p) => (p === 'live' ? 'liveDown' : p));
+    setPhase((p) => (p === 'live' || p === 'thinking' ? 'liveDown' : p));
   }
 
   async function startLive(code: Lang) {
@@ -79,10 +79,11 @@ export default function Home() {
       return setPhase('micBlocked');
     }
     player.resume();
-    sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/live?lang=${code}&k=${encodeURIComponent(kiosk ?? '')}`);
+    sock = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${process.env.NEXT_PUBLIC_LIVE_HOST || location.host}/live?lang=${code}&k=${encodeURIComponent(kiosk ?? '')}`);
     sock.binaryType = 'arraybuffer';
     ws.current = sock;
     sock.onerror = liveDown;
+    sock.onclose = liveDown; // server restart, deploy or 10-min cap: no message arrives, so the close itself must end 'listening'
     sock.onmessage = (e) => {
       if (typeof e.data !== 'string') { if (!muted.current) player.play(e.data); return; }
       const m = JSON.parse(e.data);
@@ -134,14 +135,21 @@ export default function Home() {
       )}
 
       {phase === 'start' && kiosk && (
-        <section aria-label="Choose your language to start" className="grid flex-1 grid-cols-2 content-center gap-4 py-6 sm:grid-cols-3">
-          {(Object.keys(LANGS) as Lang[]).map((code) => (
-            <button key={code} lang={code} onClick={() => startLive(code)} className={TILE}>
-              <MicIcon />
-              <span className="text-2xl font-semibold leading-tight">{LANGS[code].start}</span>
-              <span className="text-lg text-white/85">{LANGS[code].name}</span>
-            </button>
-          ))}
+        <section aria-labelledby="pick" className="flex flex-1 flex-col justify-center gap-4 py-4">
+          <h2 id="pick" className="text-lg text-ink-2"><span lang="hi">अपनी भाषा चुनें</span> · Choose your language</h2>
+          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
+            {(Object.keys(LANGS) as Lang[]).map((code) => (
+              <button key={code} lang={code} onClick={() => startLive(code)} className={TILE}>
+                <span className="flex flex-col">
+                  <span className="text-3xl font-semibold leading-tight text-ink sm:text-4xl">{LANGS[code].name}</span>
+                  <span className="text-sm text-ink-3" lang="en">{code === 'en' ? '\u00a0' : LANGS[code].english}</span>
+                </span>
+                <span className="inline-flex shrink-0 sm:mt-4 items-center gap-2 rounded-full sm:self-start bg-teal-700 py-2 pl-3 pr-4 text-base font-medium text-white transition-colors duration-150 group-hover:bg-teal-800">
+                  <MicIcon />{LANGS[code].start}
+                </span>
+              </button>
+            ))}
+          </div>
         </section>
       )}
 
@@ -201,7 +209,8 @@ export default function Home() {
   );
 }
 
-const TILE = 'flex min-h-40 flex-col items-center justify-center gap-2 rounded-3xl bg-teal-700 p-4 text-center text-white shadow-[0_8px_24px_rgb(31_27_22/0.12)] transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-teal-800 active:scale-[0.98] focus-visible:outline-8 focus-visible:outline-offset-4 focus-visible:outline-teal-300';
+// Phones: one row per language. Wider: signboard cards. Each tile is a signboard: the language in its own script is what the patient recognises; one teal pill says "tap to talk".
+const TILE = 'group flex items-center justify-between gap-3 rounded-2xl bg-card p-4 sm:flex-col sm:items-start sm:justify-start sm:p-5 text-left ring-1 ring-line shadow-[0_1px_2px_rgb(31_27_22/0.06)] transition-[box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:shadow-[0_6px_18px_rgb(31_27_22/0.1)] hover:ring-teal-700/40 active:scale-[0.98] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-teal-600';
 const PRIMARY = 'rounded-xl bg-teal-700 px-8 py-4 font-medium text-white transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-teal-800 active:scale-[0.98] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-teal-300';
 const LINK = 'rounded-lg px-2 py-1 text-lg text-teal-800 underline underline-offset-4 transition-colors duration-150 hover:bg-teal-700/5 focus-visible:outline-4 focus-visible:outline-teal-300';
 
@@ -220,7 +229,7 @@ function Meter({ level }: { level: number }) {
 // Line icons (lucide paths), sized for the patient screen.
 function MicIcon() {
   return (
-    <svg aria-hidden width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="shrink-0" strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" x2="12" y1="19" y2="22" />
     </svg>
   );

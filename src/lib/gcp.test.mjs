@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHmac } from 'node:crypto';
-import { fhirBundle, isCloudTask, isClinic, isKiosk, isMetaSignature, isTelegram } from './gcp.ts';
+import { fhirBundle, isBusy, isCloudTask, isClinic, isKiosk, istMidnight, isTelegram } from './gcp.ts';
 
 const req = (headers) => new Request('http://x/api/visits', { headers });
 
@@ -21,18 +20,6 @@ test('live sessions need the exact kiosk key, and fail closed when none is confi
   assert.equal(isKiosk(''), false);
   assert.equal(isKiosk('kiosk-ab'), false);
   assert.equal(isKiosk('kiosk-abc'), true);
-});
-
-test('WhatsApp webhook accepts only bodies signed with the app secret', () => {
-  const body = '{"entry":[]}';
-  delete process.env.WA_APP_SECRET;
-  assert.equal(isMetaSignature(body, 'sha256=00'), false);
-  process.env.WA_APP_SECRET = 'app-secret';
-  const good = 'sha256=' + createHmac('sha256', 'app-secret').update(body).digest('hex');
-  assert.equal(isMetaSignature(body, good), true);
-  assert.equal(isMetaSignature(body + ' ', good), false);
-  assert.equal(isMetaSignature(body, null), false);
-  assert.equal(isMetaSignature(body, good.replace('sha256=', '')), false);
 });
 
 test('reminder endpoint rejects calls without a valid Cloud Tasks token', async () => {
@@ -62,4 +49,18 @@ test('Telegram webhook needs the exact secret token, and fails closed when none 
   assert.equal(isTelegram(tg(undefined)), false);
   assert.equal(isTelegram(tg('tg-secre')), false);
   assert.equal(isTelegram(tg('tg-secret')), true);
+});
+
+test('a stuck Confirm frees itself after 2 minutes; a sent recap never does', () => {
+  const now = 1_000_000_000;
+  assert.equal(isBusy({ status: 'card' }, now), false);
+  assert.equal(isBusy({ status: 'confirming', claimedAt: now - 30_000 }, now), true);
+  assert.equal(isBusy({ status: 'confirming', claimedAt: now - 3 * 60_000 }, now), false);
+  assert.equal(isBusy({ status: 'confirming' }, now), false); // claimed before claimedAt existed
+  assert.equal(isBusy({ status: 'confirmed', claimedAt: now - 3 * 60_000 }, now), true);
+});
+
+test('the clinic queue starts at midnight India time', () => {
+  assert.equal(istMidnight(Date.parse('2026-12-06T23:59:00+05:30')), Date.parse('2026-12-06T00:00:00+05:30'));
+  assert.equal(istMidnight(Date.parse('2026-12-06T00:10:00+05:30')), Date.parse('2026-12-06T00:00:00+05:30')); // 18:40 UTC the day before
 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkDanger, ground, isLang, LANGS } from './haal.ts';
+import { checkDanger, ground, isLang, LANGS, matchesVisit } from './haal.ts';
 
 test('danger phrases hit in Latin and Devanagari, any case/punctuation', () => {
   for (const s of [
@@ -72,4 +72,18 @@ test('language codes are validated', () => {
   assert.ok(isLang('ta'));
   assert.ok(!isLang('xx'));
   assert.ok(!isLang('toString')); // prototype keys are not languages
+});
+
+test('clinic search matches token, name, complaint and medicine', () => {
+  const v = { id: 'x9Qk7aB12', patientName: 'Sunita Devi', card: { mainComplaint: 'Fever for 3 days', medicines: [{ name: 'Paracetamol' }] } };
+  for (const q of ['#ab12', 'ab12', 'sunita', 'fever', 'paracet']) assert.ok(matchesVisit(v, q), q);
+  assert.ok(!matchesVisit(v, 'cough'));
+  assert.ok(matchesVisit({ id: 'abcd' }, 'abcd')); // listening visit: no name or card yet
+});
+
+test('reminder times without an offset are read as India time', () => {
+  const now = Date.parse('2026-12-06T12:00:00+05:30');
+  const [r] = sanitizeReminders([{ atISO: '2026-12-07T08:00:00', text: 'x' }], now);
+  assert.equal(Date.parse(r.atISO), Date.parse('2026-12-07T08:00:00+05:30'));
+  assert.equal(sanitizeReminders([{ atISO: '2026-12-07T02:30:00Z', text: 'x' }], now)[0].atISO, '2026-12-07T02:30:00Z'); // offset kept as given
 });

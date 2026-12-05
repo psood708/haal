@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { Firestore, FieldValue } from '@google-cloud/firestore';
 import { Storage } from '@google-cloud/storage';
 import { CloudTasksClient } from '@google-cloud/tasks';
@@ -19,13 +19,13 @@ export type Visit = {
   card: Card | null;
   lang?: Lang; // missing on visits made before languages were added → Hindi
   patientName?: string;
-  familyPhone?: string;
   abhaId?: string;
   advice?: string;
   recap?: Recap;
   audioPath?: string;
-  delivery?: { whatsapp: string; fhirId: string; scheduled: number; reminders: number }; // reminders = sent so far
+  delivery?: { fhirId: string; scheduled: number; reminders: number }; // reminders = sent so far
   telegramChats?: number[]; // family members who tapped Start in the Haal bot for this visit
+  claimedAt?: number; // when Confirm started; see isBusy
 };
 
 const db = new Firestore({ projectId: project, ignoreUndefinedProperties: true });
@@ -44,11 +44,20 @@ export async function getVisit(id: string): Promise<Visit | null> {
   return snap.exists ? ({ id, ...snap.data() } as Visit) : null;
 }
 
-// shortcut: today's queue = last 50 visits, add a clinic/date filter when more than one clinic uses it.
+const IST = 5.5 * 3600 * 1000;
+const DAY = 24 * 3600 * 1000;
+// Start of today in India, as epoch ms (servers run on UTC).
+export const istMidnight = (now = Date.now()) => Math.floor((now + IST) / DAY) * DAY - IST;
+
+// shortcut: one clinic's visits since midnight IST, capped at 300; add a clinic filter when more than one clinic uses it.
 export async function listVisits(): Promise<Visit[]> {
-  const snap = await visits.orderBy('createdAt', 'desc').limit(50).get();
+  const snap = await visits.where('createdAt', '>=', istMidnight()).orderBy('createdAt', 'desc').limit(300).get();
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Visit);
 }
+
+// A claim older than 2 minutes means that Confirm died midway (restart, failed write): let the doctor retry.
+export const isBusy = (v: Pick<Visit, 'status' | 'claimedAt'>, now = Date.now()) =>
+  v.status === 'confirmed' || (v.status === 'confirming' && now - (v.claimedAt ?? 0) < 2 * 60 * 1000);
 
 // Atomically flips a carded visit to "confirming", so two Confirm clicks can't both send to the family.
 export const claimVisit = (id: string) =>
@@ -56,8 +65,8 @@ export const claimVisit = (id: string) =>
     const ref = visits.doc(id);
     const v = (await t.get(ref)).data() as Visit | undefined;
     if (!v?.card) return 'missing';
-    if (v.status === 'confirming' || v.status === 'confirmed') return 'busy';
-    t.update(ref, { status: 'confirming' });
+    if (isBusy(v)) return 'busy';
+    t.update(ref, { status: 'confirming', claimedAt: Date.now() });
     return { ...v, card: v.card, id };
   });
 
@@ -67,9 +76,9 @@ export const addTelegramChat = (id: string, chat: number) => visits.doc(id).upda
 
 // --- audio ---
 
-// PCM16 24 kHz mono → mp3 (browser playback) or ogg/opus (WhatsApp voice note).
-export function transcode(pcm: Buffer, format: 'mp3' | 'ogg'): Promise<Buffer> {
-  const codec = format === 'mp3' ? ['-c:a', 'libmp3lame', '-b:a', '64k', '-f', 'mp3'] : ['-c:a', 'libopus', '-b:a', '32k', '-f', 'ogg'];
+// PCM16 24 kHz mono → mp3 for the recap page and Telegram.
+export function transcode(pcm: Buffer): Promise<Buffer> {
+  const codec = ['-c:a', 'libmp3lame', '-b:a', '64k', '-f', 'mp3'];
   return new Promise((resolve, reject) => {
     const ff = spawn('ffmpeg', ['-loglevel', 'error', '-f', 's16le', '-ar', '24000', '-ac', '1', '-i', 'pipe:0', ...codec, 'pipe:1']);
     const out: Buffer[] = [];
@@ -89,34 +98,6 @@ export async function saveAudio(path: string, mp3: Buffer) {
 export async function audioUrl(path: string): Promise<string> {
   const [url] = await bucket().file(path).getSignedUrl({ action: 'read', expires: Date.now() + 7 * 24 * 3600 * 1000, version: 'v4' });
   return url;
-}
-
-// --- WhatsApp Cloud API (Meta) ---
-
-const wa = (path: string) => `https://graph.facebook.com/${env('WA_API_VERSION') || 'v23.0'}/${env('WA_PHONE_NUMBER_ID')}/${path}`;
-const waAuth = () => ({ authorization: `Bearer ${env('WA_TOKEN')}` });
-export const whatsappConfigured = () => Boolean(env('WA_TOKEN') && env('WA_PHONE_NUMBER_ID'));
-
-async function waSend(to: string, body: object) {
-  const res = await fetch(wa('messages'), {
-    method: 'POST',
-    headers: { ...waAuth(), 'content-type': 'application/json' },
-    body: JSON.stringify({ messaging_product: 'whatsapp', to: to.replace(/\D/g, ''), ...body }),
-  });
-  if (!res.ok) throw new Error(`whatsapp_${res.status}: ${(await res.text()).slice(0, 200)}`);
-}
-
-export const sendWhatsAppText = (to: string, text: string) => waSend(to, { type: 'text', text: { body: text } });
-
-export async function sendWhatsAppVoice(to: string, ogg: Buffer) {
-  const form = new FormData();
-  form.append('messaging_product', 'whatsapp');
-  form.append('type', 'audio/ogg');
-  form.append('file', new Blob([new Uint8Array(ogg)], { type: 'audio/ogg' }), 'recap.ogg');
-  const res = await fetch(wa('media'), { method: 'POST', headers: waAuth(), body: form });
-  if (!res.ok) throw new Error(`whatsapp_media_${res.status}`);
-  const { id } = (await res.json()) as { id: string };
-  await waSend(to, { type: 'audio', audio: { id } });
 }
 
 // --- Telegram Bot API (no business verification; family opts in by tapping Start) ---
@@ -228,13 +209,6 @@ const sameSecret = (got: string, want: string) => Boolean(want) && timingSafeEqu
 
 // Doctor/staff screens. shortcut: one shared clinic passcode, replace with per-user sign-in before real patients.
 export const isClinic = (request: Request) => sameSecret(request.headers.get('x-clinic-key') ?? '', env('CLINIC_PASSCODE'));
-
-// Meta signs each webhook body with the app secret (X-Hub-Signature-256: sha256=<hex>). Fails closed without a secret.
-export function isMetaSignature(rawBody: string, header: string | null): boolean {
-  const secret = env('WA_APP_SECRET');
-  if (!secret || !header?.startsWith('sha256=')) return false;
-  return sameSecret(header.slice(7), createHmac('sha256', secret).update(rawBody).digest('hex'));
-}
 
 // Telegram sends the secret_token given to setWebhook in this header. Fails closed without a secret.
 export const isTelegram = (request: Request) => sameSecret(request.headers.get('x-telegram-bot-api-secret-token') ?? '', env('TG_SECRET'));

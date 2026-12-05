@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import type { Visit } from '@/lib/gcp';
 import { DoctorCard, Token } from '../DoctorCard';
+import { matchesVisit } from '@/lib/haal';
 
 // Status as a quiet dot + label; only danger and "still talking" draw the eye.
 function status(v: Visit): [string, string] {
   if (v.danger) return [`Danger: “${v.danger}” · staff alerted`, 'bg-red-600'];
-  if (v.status === 'confirmed') return [`Recap ${v.delivery?.whatsapp === 'sent' ? 'sent to family' : 'ready'}`, 'bg-ink-3'];
+  if (v.status === 'confirmed') return [`Recap ${v.telegramChats?.length ? 'sent to family' : 'ready'}`, 'bg-ink-3'];
   if (v.status === 'card') return v.card?.medicines.some((m) => !m.certain) ? ['Card ready · medicine unclear', 'bg-amber-500'] : ['Card ready', 'bg-teal-600'];
   if (v.status === 'confirming') return ['Sending recap…', 'bg-teal-600'];
   if (v.status === 'failed') return ['Summary failed · see words', 'bg-amber-500'];
@@ -23,6 +24,7 @@ export default function Clinic() {
   const [visits, setVisits] = useState<Visit[] | null>(null);
   const [denied, setDenied] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [q, setQ] = useState('');
 
   // sessionStorage only exists after hydration, so read it in an effect.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -62,25 +64,33 @@ export default function Clinic() {
   }
 
   const open = visits?.find((v) => v.id === openId);
+  const needle = q.trim().toLowerCase();
+  const shown = needle ? visits?.filter((v) => matchesVisit(v, needle)) : visits;
   const alerts = visits?.filter((v) => v.danger && v.status !== 'confirmed').length ?? 0;
   const unclear = visits?.filter((v) => v.status === 'card' && v.card?.medicines.some((m) => !m.certain)).length ?? 0;
 
   return (
     <main className="mx-auto grid w-full max-w-6xl flex-1 gap-8 p-6 text-ink lg:grid-cols-[20rem_1fr]">
-      <aside className="flex flex-col gap-4">
+      <aside className="flex min-w-0 flex-col gap-4">
         <h1 className="text-xl font-semibold text-teal-800">Haal clinic agent <span className="font-normal text-ink-3">· OPD queue</span></h1>
         {alerts > 0 && <p role="alert" className="rounded-lg bg-red-700 px-3 py-2 font-medium text-white">{alerts} patient{alerts > 1 ? 's' : ''} with danger signs</p>}
         {visits === null && <p className="text-ink-3">Loading…</p>}
         {visits?.length === 0 && <p className="text-ink-2">No patients yet. Open Haal on a phone and tap Start.</p>}
-        <ul className="flex flex-col gap-1">
-          {visits?.map((v) => {
+        {!!visits?.length && (
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search patients"
+            placeholder="Search name, token, complaint, medicine" className={`${FIELD} placeholder:text-ink-3`} />
+        )}
+        {needle && shown?.length === 0 && <p className="text-ink-2">No patient matches “{q}”.</p>}
+        {/* 10 rows of h-16 + gap-1, then the list scrolls */}
+        <ul className="flex max-h-[42.25rem] flex-col gap-1 overflow-y-auto">
+          {shown?.map((v) => {
             const [label, dot] = status(v);
             return (
               <li key={v.id}>
                 <button onClick={() => setOpenId(v.id)} aria-current={v.id === openId}
-                  className={`flex w-full flex-col gap-1 rounded-lg px-3 py-2 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-teal-700 ${v.id === openId ? 'bg-card shadow-[0_1px_2px_rgb(0_0_0/0.05)] ring-1 ring-line' : 'hover:bg-raised/60'}`}>
-                  <span className="flex items-center gap-2 font-medium"><Token id={v.id} /> {v.patientName}</span>
-                  <span className={`flex items-center gap-2 text-sm ${v.danger ? 'text-red-700' : 'text-ink-2'}`}>
+                  className={`flex h-16 w-full flex-col justify-center gap-1 rounded-lg px-3 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-teal-700 ${v.id === openId ? 'bg-card shadow-[0_1px_2px_rgb(0_0_0/0.05)] ring-1 ring-line' : 'hover:bg-raised/60'}`}>
+                  <span className="flex items-center gap-2 truncate font-medium"><Token id={v.id} /> {[v.patientName, v.card?.mainComplaint].filter(Boolean).join(' · ')}</span>
+                  <span className={`flex items-center gap-2 truncate text-sm ${v.danger ? 'text-red-700' : 'text-ink-2'}`}>
                     <span aria-hidden className={`size-2 shrink-0 rounded-full ${dot}`} />{label}
                   </span>
                 </button>
@@ -110,7 +120,7 @@ function VisitPanel({ visit, clinicKey }: { visit: Visit; clinicKey: string }) {
     }).catch(() => null);
     const data = await res?.json().catch(() => null);
     setBusy(false);
-    if (!data?.ok) setError({ recap_mismatch: `Recap mentioned doses not in your advice (${data?.invented?.join(', ')}). Nothing was sent. Rephrase and try again.`, bad_phone: 'Phone must be 10-15 digits with country code', bad_abha: 'ABHA number must be 14 digits' }[data?.reason as string] ?? `Could not confirm (${data?.reason ?? 'network'})`);
+    if (!data?.ok) setError({ recap_mismatch: `Recap mentioned doses not in your advice (${data?.invented?.join(', ')}). Nothing was sent. Rephrase and try again.`, bad_abha: 'ABHA number must be 14 digits' }[data?.reason as string] ?? `Could not confirm (${data?.reason ?? 'network'})`);
   }
 
   return (
@@ -130,7 +140,7 @@ function VisitPanel({ visit, clinicKey }: { visit: Visit; clinicKey: string }) {
           <ul className="list-disc pl-6">{visit.recap?.todo.map((t) => <li key={t}>{t}</li>)}</ul>
           <RecapQR id={visit.id} />
           <p className="border-t border-line pt-3 text-sm tabular-nums text-ink-2">
-            WhatsApp: {visit.delivery?.whatsapp ?? '—'} · Telegram: {visit.telegramChats?.length ?? 0} joined · FHIR: {visit.delivery?.fhirId || 'not filed'} · Reminders: {visit.delivery?.reminders ?? 0}/{visit.delivery?.scheduled ?? 0} sent ·{' '}
+            Telegram: {visit.telegramChats?.length ?? 0} joined · FHIR: {visit.delivery?.fhirId || 'not filed'} · Reminders: {visit.delivery?.reminders ?? 0}/{visit.delivery?.scheduled ?? 0} sent ·{' '}
             <a className="text-teal-800 underline underline-offset-4" href={`/v/${visit.id}`} target="_blank">patient recap page</a>
           </p>
         </div>
@@ -138,9 +148,8 @@ function VisitPanel({ visit, clinicKey }: { visit: Visit; clinicKey: string }) {
         <form action={confirm} className="flex flex-col gap-4 rounded-2xl bg-card p-6 ring-1 ring-line">
           <h2 className="text-xl font-medium">Your advice</h2>
           <textarea name="advice" required rows={4} placeholder="e.g. Paracetamol 650 mg three times a day for 3 days. CBC blood test tomorrow morning. Review in 5 days." className={`${FIELD} text-lg placeholder:text-ink-3`} />
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-sm font-medium text-ink-2">Patient name<input name="patientName" className={FIELD} /></label>
-            <label className="flex flex-col gap-1 text-sm font-medium text-ink-2">Family WhatsApp<input name="familyPhone" inputMode="tel" placeholder="+91…" className={FIELD} /></label>
             <label className="flex flex-col gap-1 text-sm font-medium text-ink-2">ABHA number<input name="abhaId" inputMode="numeric" placeholder="14 digits" className={FIELD} /></label>
           </div>
           {error && <p role="alert" className="rounded-lg bg-amber-50 p-3 text-amber-950 ring-1 ring-amber-200">{error}</p>}

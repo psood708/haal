@@ -6,7 +6,7 @@ import { LANGS, type Lang } from '@/lib/haal';
 
 type Recap = { recap: string; lang: Lang; todo: string[]; audio: string | null; telegram: string | null };
 
-// What the patient/family opens from WhatsApp: the doctor-confirmed recap, spoken.
+// What the patient/family opens from the clinic QR code: the doctor-confirmed recap, spoken.
 export function RecapView({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [data, setData] = useState<Recap | null | 'missing'>(null);
