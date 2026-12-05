@@ -11,12 +11,10 @@
     "test": "node --test src/lib/*.test.mjs"
   },
   "dependencies": {
-    "@ai-sdk/google-vertex": "^5.0.154",
     "@google-cloud/firestore": "^9.4.1",
     "@google-cloud/storage": "^9.0.0",
     "@google-cloud/tasks": "^7.3.1",
     "@google/genai": "^3.7.0",
-    "ai": "^7.0.184",
     "google-auth-library": "^11.3.4",
     "next": "16.4.6",
     "qrcode": "^1.5.4",

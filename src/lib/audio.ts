@@ -57,7 +57,6 @@ export function createPlayer() {
     },
     // Barge-in / danger: drop everything queued.
     stop() { sources.forEach((s) => s.stop()); sources = []; at = 0; },
-    get playing() { return sources.length > 0; },
     resume: () => ctx.resume(),
     close: () => ctx.close(),
   };

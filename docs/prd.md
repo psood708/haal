@@ -1,5 +1,7 @@
 # Haal — Voice-first Doctor-Visit Companion (India)
 
+> **Historical hackathon plan, not the current setup.** Haal runs on Cloud Run (Vercel can't carry the voice WebSocket) and families get recaps through the QR code and Telegram, not WhatsApp. See [README.md](../README.md) and [setup.md](setup.md).
+
 ## Problem Statement
 
 In crowded government hospital and clinic OPDs in India, consultations are often over in a few minutes. Patients — especially elderly, chronically ill, regional-language speakers who can't comfortably read or type — forget half of what they meant to say (onset, medicines, worries) and leave with instructions they only half understood. The cost: incomplete histories for doctors, medicine mix-ups, and repeat visits caused by misunderstood advice.

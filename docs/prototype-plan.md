@@ -1,5 +1,7 @@
 # Plan: Haal Prototype (PRD Phase 1 — Must)
 
+> **Historical hackathon plan, not the current setup.** Haal runs on Cloud Run (Vercel can't carry the voice WebSocket) and families get recaps through the QR code and Telegram, not WhatsApp. See [README.md](../README.md) and [setup.md](setup.md).
+
 ## Summary
 Hand-code a live, voice-only demo of Haal in this repo. A patient rambles in Hinglish via Wispr Flow into a textarea; a fixed danger-word check runs; Haal reads its understanding back aloud and confirms one uncertain medicine by yes/no; then it shows a one-page English doctor card. The demo must never dead-end, even if the AI or internet fails.
 
