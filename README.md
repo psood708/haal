@@ -6,7 +6,8 @@ asks at most three follow-ups, and fixed rules (no AI) raise a danger warning fo
 The doctor gets a one-page English card. After the doctor confirms their advice, the family gets a recap and a voice note
 in the patient's language through a QR code, dose reminders on Telegram, and a FHIR record is filed. Haal never diagnoses and never invents facts.
 
-**Pitch deck:** [docs/Haal-pitch-deck.pdf](docs/Haal-pitch-deck.pdf)
+**Demo video (4 min):** [youtu.be/htSwLqbHshE](https://youtu.be/htSwLqbHshE)  
+**Pitch deck:** [docs/Haal-pitch-deck.pdf](docs/Haal-pitch-deck.pdf) (source: [docs/pitch-deck.html](docs/pitch-deck.html), open in a browser; arrow keys to move)
 **Setup, deploy and operations:** [docs/setup.md](docs/setup.md)
 
 ## Run it locally
