@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Haal · pitch deck</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+Devanagari:wght@500;700&family=Noto+Sans+Bengali:wght@600&family=Noto+Sans+Tamil:wght@600&family=Noto+Sans+Telugu:wght@600&display=swap" rel="stylesheet">
+<style>
+/* Haal pitch deck. Every slide is a fixed 1600x900 canvas, scaled to fit the window (screen) or printed one per page (PDF).
+   Theme: change the variables below. Role colours follow the product: patient orange, agent blue, doctor teal, family purple. */
+:root {
+  --night: #0f1836; --plum: #3d1222;
+  --band: linear-gradient(100deg, #0f1836 0%, #1b1a3c 55%, #3d1222 100%);
+  --paper: #faf7f1; --card: #ffffff; --raised: #f1ece3;
+  --ink: #1f1b16; --ink2: #5e554a; --ink3: #8a8073; --line: rgba(31, 27, 22, .12);
+  --p: #c95a17; --p-bg: #fdf0e5;   /* patient */
+  --a: #2f5fd0; --a-bg: #e9effc;   /* Haal agent */
+  --d: #0f766e; --d-bg: #e2f2ee;   /* doctor & staff */
+  --f: #6a3cae; --f-bg: #f1eafa;   /* family */
+  --x: #b91c1c; --x-bg: #fdeaea;   /* danger */
+  --amber: #a16207; --amber-bg: #fdf6e3;
+  --head: 'Bricolage Grotesque', 'Hanken Grotesk', system-ui, sans-serif;
+  --body: 'Hanken Grotesk', 'Noto Sans Devanagari', system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; background: #0b0f1e; }
+body { font-family: var(--body); color: var(--ink); -webkit-font-smoothing: antialiased; }
+:lang(hi), :lang(mr) { font-family: 'Noto Sans Devanagari', var(--body); }
+:lang(bn) { font-family: 'Noto Sans Bengali', var(--body); }
+:lang(ta) { font-family: 'Noto Sans Tamil', var(--body); }
+:lang(te) { font-family: 'Noto Sans Telugu', var(--body); }
+
+/* ---------- stage: one 1600x900 slide at a time, scaled by JS (--s) ---------- */
+.deck { position: fixed; inset: 0; }
+.slide {
+  position: absolute; left: 50%; top: 50%; width: 1600px; height: 900px; overflow: hidden;
+  transform: translate(-50%, -50%) scale(var(--s, .5)); transform-origin: center;
+  background: var(--paper); display: none; flex-direction: column;
+}
+.slide.active { display: flex; }
+
+/* ---------- shared chrome ---------- */
+.band { height: 64px; flex: none; background: var(--band); color: #fff; display: flex; align-items: center; gap: 24px; padding: 0 56px; }
+.band .mark { font-family: var(--head); font-weight: 700; font-size: 24px; letter-spacing: -.01em; }
+.band .mark b { font-family: 'Noto Sans Devanagari'; font-weight: 700; color: #7fd8c9; }
+.band .kicker { font-size: 17px; color: rgba(255, 255, 255, .72); }
+.band .tok { margin-left: auto; }
+.tok { font-family: var(--mono); font-weight: 700; font-size: 16px; padding: 3px 9px; border-radius: 7px; border: 1.5px solid currentColor; letter-spacing: .02em; }
+.band .tok { color: #7fd8c9; }
+.body { flex: 1; min-height: 0; padding: 30px 56px 0; display: flex; flex-direction: column; gap: 22px; }
+h2.title { font-family: var(--head); font-weight: 700; font-size: 44px; line-height: 1.08; letter-spacing: -.02em; }
+.lede { font-size: 23px; line-height: 1.45; color: var(--ink2); max-width: 1100px; }
+.foot { flex: none; padding: 0 56px 18px; font-size: 14px; color: var(--ink3); display: flex; gap: 24px; min-height: 18px; }
+.row { display: flex; gap: 24px; }
+.grow { flex: 1; min-width: 0; }
+.card { background: var(--card); border-radius: 18px; border: 1px solid var(--line); }
+.chip { display: inline-flex; align-items: center; gap: 8px; border-radius: 999px; padding: 6px 14px; font-size: 17px; font-weight: 600; }
+.ico { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: #fff; flex: none; }
+.ico svg { width: 24px; height: 24px; }
+.sm { font-size: 15px; color: var(--ink3); }
+.main { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 28px; padding-bottom: 18px; }
+
+/* ---------- phones and browser frames around real screenshots ---------- */
+.phone { background: #14161c; border-radius: 40px; padding: 9px; box-shadow: 0 24px 50px -18px rgba(15, 24, 54, .45); flex: none; }
+.phone img { display: block; width: 100%; border-radius: 32px; }
+.browser { background: #fff; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 24px 50px -22px rgba(15, 24, 54, .4); flex: none; }
+.browser .bar { height: 30px; background: var(--raised); display: flex; align-items: center; gap: 7px; padding: 0 14px; }
+.browser .bar i { width: 11px; height: 11px; border-radius: 50%; background: #d6cfc4; }
+.browser .bar span { margin-left: 14px; font-size: 13px; color: var(--ink3); font-family: var(--mono); }
+.browser img { display: block; width: 100%; }
+
+/* ---------- reveal on slide enter ---------- */
+.slide.active .r { animation: up .55s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+@keyframes up { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: reduce) { .slide.active .r { animation: none; } }
+
+/* ---------- navigation ---------- */
+.nav { position: fixed; right: 18px; bottom: 14px; display: flex; align-items: center; gap: 8px; z-index: 5; font: 600 13px var(--mono); color: rgba(255, 255, 255, .8); }
+.nav button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(15, 24, 54, .7); color: #fff; font-size: 16px; cursor: pointer; }
+.nav button:focus-visible { outline: 3px solid #7fd8c9; outline-offset: 2px; }
+.progress { position: fixed; left: 0; top: 0; height: 3px; background: #7fd8c9; z-index: 5; transition: width .3s; }
+
+/* ---------- print: one slide per 1600x900 page ---------- */
+@page { size: 1600px 900px; margin: 0; }
+@media print {
+  html, body { overflow: visible; height: auto; background: none; }
+  .deck { position: static; }
+  .slide { display: flex !important; position: relative; left: 0; top: 0; transform: none; break-after: page; }
+  .slide .r { animation: none !important; }
+  .nav, .progress { display: none; }
+  .phone, .browser { box-shadow: none; } /* Chrome rasterises a rotated shadow into a visible box in the PDF */
+}
+
+/* ================= slide-specific ================= */
+/* 1 title */
+.dark { background: var(--band); color: #fff; }
+.s-title { padding: 70px 80px; display: grid; grid-template-columns: 1fr 330px; gap: 60px; height: 100%; }
+.s-title .eyebrow { font-size: 18px; color: rgba(255, 255, 255, .7); display: flex; gap: 14px; align-items: center; }
+.s-title .eyebrow .tok { color: #7fd8c9; }
+.s-title h1 { font-family: var(--head); font-weight: 800; font-size: 150px; line-height: .95; letter-spacing: -.035em; margin-top: 46px; }
+.s-title h1 b { font-family: 'Noto Sans Devanagari'; font-weight: 700; color: #7fd8c9; font-size: 132px; letter-spacing: 0; }
+.s-title .tag { font-family: var(--head); font-weight: 500; font-size: 42px; line-height: 1.15; margin-top: 26px; letter-spacing: -.01em; }
+.s-title .sub { font-size: 23px; line-height: 1.45; color: rgba(255, 255, 255, .78); margin-top: 22px; max-width: 820px; }
+.s-title .chips { display: flex; gap: 12px; margin-top: 34px; flex-wrap: wrap; }
+.s-title .chips .chip { background: rgba(255, 255, 255, .1); color: #fff; border: 1px solid rgba(255, 255, 255, .18); }
+.s-title .who { margin-top: auto; font-size: 18px; color: rgba(255, 255, 255, .7); }
+.s-title .left { display: flex; flex-direction: column; }
+.s-title .phone { width: 330px; align-self: center; transform: rotate(2.5deg); background: #05070d; }
+.stamp { position: absolute; font-family: var(--mono); font-weight: 700; color: #7fd8c9; border: 2.5px solid #7fd8c9; border-radius: 10px; padding: 6px 14px; font-size: 26px; transform: rotate(-8deg); background: rgba(15, 24, 54, .6); }
+
+/* 2 problem */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.stat { padding: 26px 28px; }
+.stat .n { font-family: var(--head); font-weight: 800; font-size: 76px; line-height: 1; letter-spacing: -.03em; }
+.stat .l { font-size: 20px; color: var(--ink2); margin-top: 10px; line-height: 1.35; }
+.pains { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 28px; }
+.pain { display: flex; gap: 16px; align-items: flex-start; font-size: 21px; line-height: 1.4; }
+.pain b { display: block; font-size: 22px; }
+.result { background: var(--x-bg); color: #7f1d1d; border-radius: 14px; padding: 16px 22px; font-size: 21px; font-weight: 600; }
+
+/* 3 solution */
+.phases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.phase { border-radius: 16px; padding: 18px 20px; }
+.phase h4 { font-size: 20px; margin-bottom: 6px; }
+.phase p { font-size: 19px; line-height: 1.4; color: var(--ink2); }
+.flow { display: flex; flex-direction: column; justify-content: center; width: 580px; flex: none; padding-bottom: 30px; }
+.bubble { background: var(--p-bg); border-radius: 22px; padding: 20px 24px; font-size: 23px; line-height: 1.45; }
+.bubble .who { font-size: 15px; font-weight: 700; color: var(--p); margin-bottom: 4px; font-family: var(--body); }
+.arrow { height: 34px; display: grid; place-items: center; color: var(--ink3); }
+.agentpill { background: var(--a); color: #fff; border-radius: 999px; padding: 15px; text-align: center; font-weight: 700; font-size: 21px; }
+.miniCard { border: 2px solid var(--d); background: #fff; border-radius: 16px; padding: 18px 22px; font-size: 20px; line-height: 1.6; }
+.miniCard .who { font-size: 15px; font-weight: 700; color: var(--d); }
+.miniCard .q { color: var(--amber); font-weight: 600; }
+
+/* 4 / 5 product */
+.shots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; align-items: center; flex: 1; min-height: 0; padding-bottom: 12px; }
+.shot { display: flex; gap: 20px; align-items: flex-start; }
+.shot .phone { width: 282px; }
+.shot .cap { padding-top: 10px; }
+.num { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 18px; color: #fff; flex: none; }
+.cap h4 { font-size: 22px; margin: 12px 0 8px; line-height: 1.2; }
+.cap p { font-size: 18px; color: var(--ink2); line-height: 1.45; }
+.callouts { display: flex; flex-direction: column; gap: 16px; }
+.callout { border-left: 4px solid var(--d); padding: 4px 0 4px 16px; }
+.callout b { display: block; font-size: 20px; line-height: 1.25; }
+.callout span { font-size: 16.5px; color: var(--ink2); line-height: 1.4; display: block; margin-top: 3px; }
+
+/* 6 swimlane */
+.lanes { display: grid; grid-template-columns: 160px repeat(9, 1fr); grid-template-rows: 34px repeat(4, 1fr); flex: 1; min-height: 0; margin-bottom: 4px; }
+.ph { font-size: 14px; font-weight: 700; letter-spacing: .02em; color: var(--ink2); display: flex; align-items: center; justify-content: center; border-bottom: 2px solid var(--ink3); margin: 0 4px; }
+.lane { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; padding-left: 14px; border-radius: 14px 0 0 14px; }
+.laneBg { grid-column: 2 / -1; border-radius: 0 14px 14px 0; }
+.step { margin: 10px 5px; border-radius: 12px; background: #fff; border: 1.5px solid; padding: 10px 11px; font-size: 15.5px; line-height: 1.3; display: flex; flex-direction: column; gap: 6px; z-index: 1; align-self: center; }
+.step .k { width: 24px; height: 24px; border-radius: 50%; color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.step.dg { background: var(--x-bg); border-color: var(--x); color: #7f1d1d; font-weight: 600; }
+.rules { font-size: 17px; color: var(--ink2); }
+.rules b { color: var(--ink); }
+
+/* 7 safety */
+.cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.col { border-radius: 18px; padding: 24px 28px; }
+.col h3 { font-size: 26px; margin-bottom: 10px; font-family: var(--head); }
+.col ul { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.col li { font-size: 21px; line-height: 1.35; padding-left: 22px; position: relative; }
+.col li::before { content: ''; position: absolute; left: 2px; top: 10px; width: 8px; height: 8px; border-radius: 50%; background: currentColor; opacity: .55; }
+.guards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.guard { padding: 22px 24px; min-height: 230px; display: flex; flex-direction: column; gap: 8px; }
+.guard h4 { font-size: 22px; display: flex; gap: 10px; align-items: center; }
+.guard p { font-size: 18.5px; line-height: 1.42; color: var(--ink2); }
+.guard code { font-family: var(--mono); font-size: 13px; color: var(--ink3); margin-top: auto; }
+
+/* 8 proof */
+.big { font-family: var(--head); font-weight: 800; font-size: 150px; line-height: .9; letter-spacing: -.04em; color: var(--d); }
+.bars { display: flex; flex-direction: column; gap: 16px; }
+.bar { display: grid; grid-template-columns: 110px 1fr 40px; align-items: center; gap: 12px; font-size: 20px; }
+.bar .t { height: 32px; border-radius: 6px; }
+.bar .v { font-weight: 700; font-family: var(--mono); text-align: right; }
+.tags { display: flex; flex-wrap: wrap; gap: 10px; }
+.tags .chip { font-size: 18px; padding: 7px 14px; background: var(--raised); color: var(--ink); font-weight: 500; }
+.tags .chip.dg { background: var(--x-bg); color: var(--x); font-weight: 600; }
+.metric { padding: 20px 22px; }
+.metric .n { font-family: var(--head); font-weight: 800; font-size: 54px; line-height: 1; letter-spacing: -.02em; }
+.metric .l { font-size: 17.5px; color: var(--ink2); line-height: 1.4; margin-top: 8px; }
+
+/* 9 architecture */
+.arch { display: grid; grid-template-columns: 170px 34px 230px 34px 1fr 34px 330px; align-items: stretch; flex: 1; min-height: 0; margin-bottom: 6px; }
+.archCol { display: flex; flex-direction: column; gap: 12px; }
+.archCol > h5, .cloud > h5 { font-size: 13px; letter-spacing: .08em; color: var(--ink3); font-weight: 700; height: 18px; }
+.who2 { border-radius: 16px; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 17px; }
+.chan { flex: 1; border-radius: 14px; border: 1.5px solid; background: #fff; padding: 12px 14px; font-size: 16px; line-height: 1.35; display: flex; flex-direction: column; justify-content: center; }
+.chan b { font-size: 17px; }
+.link { display: flex; flex-direction: column; justify-content: space-around; align-items: center; color: var(--ink3); padding-top: 30px; }
+.cloud { background: var(--a-bg); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+.box { background: #fff; border-radius: 12px; border: 1.5px solid var(--a); padding: 12px 14px; font-size: 16px; line-height: 1.35; }
+.box b { font-size: 17px; display: block; }
+.box.run { background: var(--a); color: #fff; }
+.box.rule { border-color: var(--x); background: var(--x-bg); }
+.gem { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.data { border-radius: 12px; background: #fff; border: 1px solid var(--line); padding: 9px 14px; font-size: 15.5px; line-height: 1.3; }
+.data b { font-size: 16.5px; }
+
+/* 10 comparison */
+table.cmp { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 21px; }
+.cmp th { background: var(--night); color: #fff; font-weight: 600; padding: 15px 14px; font-size: 18px; line-height: 1.25; }
+.cmp th:first-child { border-radius: 14px 0 0 0; text-align: left; }
+.cmp th:last-child { border-radius: 0 14px 0 0; background: var(--d); }
+.cmp td { padding: 19px 16px; border-bottom: 1px solid var(--line); text-align: center; background: #fff; }
+.cmp td:first-child { text-align: left; font-weight: 500; }
+.cmp td:last-child { background: var(--d-bg); }
+.y { color: var(--d); font-weight: 800; font-size: 24px; }
+.n0 { color: var(--x); font-weight: 700; font-size: 22px; }
+.pt { color: var(--amber); font-weight: 600; font-size: 16px; }
+.usp { background: var(--night); color: #fff; border-radius: 20px; padding: 30px 30px; display: flex; flex-direction: column; gap: 28px; width: 470px; flex: none; }
+.usp h3 { font-family: var(--head); font-size: 26px; }
+.usp .it { display: flex; gap: 16px; }
+.usp .it b { display: block; font-size: 21px; margin-bottom: 4px; }
+.usp .it p { font-size: 18.5px; line-height: 1.42; color: rgba(255, 255, 255, .78); }
+
+/* 11 pilot + cost */
+.measures { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.measure { padding: 24px 22px; min-height: 140px; display: flex; gap: 14px; align-items: flex-start; }
+.measure b { display: block; font-size: 22px; line-height: 1.25; }
+.measure div span { font-size: 18px; color: var(--ink2); }
+table.cost { width: 100%; border-collapse: collapse; font-size: 18.5px; }
+.cost td { padding: 13px 4px; border-bottom: 1px solid var(--line); }
+.cost td:last-child { text-align: right; font-family: var(--mono); font-weight: 700; white-space: nowrap; }
+.cost tr.tot td { border-bottom: none; font-weight: 700; font-size: 19px; }
+
+/* 12 roadmap */
+.chev { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.chev > div { color: #fff; padding: 22px 46px 24px 46px; clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 50%, calc(100% - 30px) 100%, 0 100%, 30px 50%); min-height: 270px; }
+.chev > div:first-child { clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 50%, calc(100% - 30px) 100%, 0 100%); padding-left: 28px; }
+.chev h3 { font-family: var(--head); font-size: 34px; margin-bottom: 8px; }
+.chev p { font-size: 19.5px; line-height: 1.45; color: rgba(255, 255, 255, .92); }
+.todo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.todo .card { padding: 20px 20px; font-size: 19px; line-height: 1.4; display: flex; gap: 12px; }
+.todo .box2 { width: 20px; height: 20px; border: 2.5px solid var(--ink3); border-radius: 5px; flex: none; margin-top: 3px; }
+
+/* 13 close */
+.s-close { height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 0 110px; position: relative; }
+.s-close h2 { font-family: var(--head); font-weight: 700; font-size: 82px; line-height: 1.04; letter-spacing: -.03em; max-width: 1200px; }
+.s-close h2 em { font-style: normal; color: #7fd8c9; }
+.s-close p { font-size: 26px; color: rgba(255, 255, 255, .78); margin-top: 28px; }
+.s-close .links { margin-top: 56px; display: flex; gap: 16px; flex-wrap: wrap; }
+.s-close .links .chip { background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .2); color: #fff; font-size: 19px; padding: 9px 18px; font-family: var(--mono); font-weight: 500; }
+.scripts { position: absolute; right: 110px; top: 90px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 30px; color: rgba(255, 255, 255, .22); font-weight: 600; }
+</style>
+</head>
+<body>
+<!-- Icons (inline, no network) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></symbol>
+  <symbol id="i-fam" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="8" cy="7" r="2.5"/><circle cx="16" cy="7" r="2.5"/><path d="M4 20v-5a4 4 0 0 1 8 0v5M12 20v-5a4 4 0 0 1 8 0v5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6l-7-3z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 6h14M5 12h14M5 18h9"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4V5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></symbol>
+</svg>
+
+<main class="deck" id="deck" aria-label="Haal pitch deck">
+
+<!-- 1 · Title -->
+<section class="slide dark" aria-roledescription="slide" aria-label="Title">
+  <div class="s-title">
+    <div class="left">
+      <div class="eyebrow r"><span class="tok">#HAAL</span> Build with Gemini · Track: Customer &amp; Frontline Voice Agents</div>
+      <h1 class="r" style="--i:1"><b lang="hi">हाल</b> · Haal</h1>
+      <p class="tag r" style="--i:2">Tell your doctor everything,<br>in your own language.</p>
+      <p class="sub r" style="--i:3">A Gemini Live voice agent for India's crowded clinic queues. The patient talks; the doctor gets a one-page English card; the family gets the advice back, spoken.</p>
+      <div class="chips r" style="--i:4">
+        <span class="chip">Live on Cloud Run · Mumbai</span>
+        <span class="chip">6 Indian languages</span>
+        <span class="chip">Never diagnoses</span>
+      </div>
+      <p class="who r" style="--i:5">Team HAAL · Parth &nbsp;·&nbsp; github.com/psood708/haal</p>
+    </div>
+    <div class="phone r" style="--i:3"><img src="deck/patient-pick.png" alt="Haal patient screen: choose your language, with six language tiles in their own scripts"></div>
+  </div>
+  <span class="stamp" style="right:445px;bottom:150px">#XK7Q</span>
+</section>
+
+<!-- 2 · Problem -->
+<section class="slide" aria-roledescription="slide" aria-label="Problem">
+  <header class="band"><span class="mark"><b>हाल</b> · Haal</span><span class="kicker">The problem</span><span class="tok">#02</span></header>
+  <div class="body">
+    <h2 class="title r">Two minutes with the doctor, often in the wrong language</h2>
+    <div class="stats">
+      <div class="card stat r" style="--i:1"><div class="n" style="color:var(--p)">~2 min</div><div class="l">average primary-care consultation in India</div></div>
+      <div class="card stat r" style="--i:2"><div class="n" style="color:var(--a)">101M</div><div class="l">Indians living with diabetes, back at the clinic again and again</div></div>
+      <div class="card stat r" style="--i:3"><div class="n" style="color:var(--f)">315M</div><div class="l">Indians with high blood pressure</div></div>
+    </div>
+    <div class="pains">
+      <div class="pain r" style="--i:4"><span class="ico" style="background:var(--p)"><svg><use href="#i-chat"/></svg></span><div><b>The whole story, in minutes</b>Symptoms, when they started and every medicine must come out before the doctor writes.</div></div>
+      <div class="pain r" style="--i:5"><span class="ico" style="background:var(--a)"><svg><use href="#i-mic"/></svg></span><div><b>Different languages</b>Patients speak Hindi, Marathi, Bengali, Tamil or Telugu; the notes are written in English.</div></div>
+      <div class="pain r" style="--i:6"><span class="ico" style="background:var(--d)"><svg><use href="#i-text"/></svg></span><div><b>Forms don't work</b>Many patients cannot read or type comfortably, so intake forms and apps leave them out.</div></div>
+      <div class="pain r" style="--i:7"><span class="ico" style="background:var(--f)"><svg><use href="#i-fam"/></svg></span><div><b>Advice gets lost at home</b>Instructions given in a rush are half remembered, and the son or daughter who manages the medicines wasn't in the room.</div></div>
+    </div>
+    <div class="result r" style="--i:8">Result: incomplete histories for doctors, medicine mix-ups, and treatment plans only half understood.</div>
+  </div>
+  <footer class="foot"><span>Sources: Irving et al., BMJ Open 2017 (consultation length, 67 countries); ICMR-INDIAB, Lancet Diabetes &amp; Endocrinology 2023.</span></footer>
+</section>
+
+<!-- 3 · Solution -->
+<section class="slide" aria-roledescription="slide" aria-label="What Haal does">
+  <header class="band"><span class="mark"><b>हाल</b> · Haal</span><span class="kicker">What Haal does</span><span class="tok">#03</span></header>
+  <div class="body">
+    <div class="row" style="gap:56px; flex:1; min-height:0">
+      <div class="grow" style="display:flex; flex-direction:column; gap:26px; justify-content:center">
+        <h2 class="title r">Haal listens in the queue, so the doctor's two minutes go further</h2>
+        <p class="lede r" style="--i:1">The patient taps their language and talks: in any mix, out of order, correcting themselves. Haal reads the story back, asks at most three follow-ups and hands the doctor a one-page English card. After the doctor confirms their advice, Haal turns it into a spoken recap, a to-do list and dose reminders for the family.</p>
+        <div class="phases r" style="--i:2">
+          <div class="phase" style="background:var(--p-bg)"><h4 style="color:var(--p)">Before</h4><p>Speak in the queue. Danger signs raise an alert at once.</p></div>
+          <div class="phase" style="background:var(--d-bg)"><h4 style="color:var(--d)">During</h4><p>The doctor reads a 30-second card with the patient's own questions.</p></div>
+          <div class="phase" style="background:var(--f-bg)"><h4 style="color:var(--f)">After</h4><p>Recap and voice note in the patient's language, reminders on Telegram, a FHIR record.</p></div>
+        </div>
+        <p class="sm r" style="--i:3; font-size:17px">The name comes from <i>haal-chaal</i>, the everyday "how are you?"</p>
+      </div>
+      <div class="flow">
+        <div class="bubble r" style="--i:2"><div class="who">Patient speaks · Hindi</div><span lang="hi">"पाँच दिन से बुखार है... नहीं, चार दिन। और BP वाली गोली लेता हूँ, शुगर की भी।"</span></div>
+        <div class="arrow r" style="--i:3"><svg width="22" height="22"><use href="#i-down"/></svg></div>
+        <div class="agentpill r" style="--i:3">Haal agent · Gemini Live</div>
+        <div class="arrow r" style="--i:4"><svg width="22" height="22"><use href="#i-down"/></svg></div>
+        <div class="miniCard r" style="--i:4">
+          <div class="who">Doctor card · English · 30-second read</div>
+          <b>Fever, 4 days</b> · severity 6/10<br>
+          <b>Medicines:</b> Amlodipine 5 mg · <span class="q">? Diabetes tablet, unclear</span><br>
+          <b>Allergies:</b> <span style="color:var(--ink3)">Not mentioned</span><br>
+          <b>Patient asks:</b> Is the fever from my BP tablet?<br>
+          <b>Danger signs:</b> <span style="color:var(--d)">none detected</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"><span>The self-correction ("five days... no, four") becomes 4 days. The guessed medicine is flagged, not invented.</span></footer>
+</section>
+
+<!-- 4 · Patient screens -->
+<section class="slide" aria-roledescription="slide" aria-label="The patient's side">
+  <header class="band"><span class="mark"><b>हाल</b> · Haal</span><span class="kicker">The product · patient</span><span class="tok">#04</span></header>
+  <div class="body">
+    <h2 class="title r">For the patient: tap a language, then just talk</h2>
+    <div class="shots">
+      <div class="shot r" style="--i:1"><div class="phone"><img src="deck/patient-pick.png" alt="Language picker with six tiles"></div>
+        <div class="cap"><span class="num" style="background:var(--p)">1</span><h4>Pick a language</h4><p>Hindi, Marathi, Bengali, Tamil, Telugu or English, each in its own script. Nothing to read after this.</p></div></div>
+      <div class="shot r" style="--i:2"><div class="phone"><img src="deck/patient-live.png" alt="Live conversation in Hindi: Haal greets, the patient describes fever and medicines, Haal reads it back"></div>
+        <div class="cap"><span class="num" style="background:var(--a)">2</span><h4>Talk, in any mix</h4><p>Gemini Live listens without interrupting, reads the story back (<span lang="hi">"सही है?"</span>) and asks at most three follow-ups.</p></div></div>
+      <div class="shot r" style="--i:3"><div class="phone"><img src="deck/patient-danger.png" alt="Red danger banner in Hindi telling the patient to tell the doctor now or call 108 or 112"></div>
+        <div class="cap"><span class="num" style="background:var(--x)">3</span><h4>Danger signs, instantly</h4><p>"Chest pain" in any of the six languages turns the screen red and says "tell the doctor, or call 108 / 112" aloud. Fixed rules, not the AI.</p></div></div>
+    </div>
+  </div>
+  <footer class="foot"><span>Screens from the Haal app with sample data. The visit token <span class="tok" style="font-size:12px;color:var(--d)">#XK7Q</span> follows the patient to the queue and the family recap.</span></footer>
+</section>
+
+<!-- 5 · Doctor + family screens -->
+<section class="slide" aria-roledescription="slide" aria-label="The doctor's and family's side">
+  <header class="band"><span class="mark"><b>हाल</b> · Haal</span><span class="kicker">The product · doctor and family</span><span class="tok">#05</span></header>
+  <div class="body">
+    <h2 class="title r">A one-page card for the doctor. The advice, spoken, for the family.</h2>
+    <div class="row" style="align-items:flex-start; gap:26px">
+      <div class="browser r" style="--i:1; width:880px"><div class="bar"><i></i><i></i><i></i><span>Haal clinic agent · OPD queue</span></div><img src="deck/clinic-card.png" alt="Clinic queue with a danger alert at the top and the open doctor card: fever 4 days, severity 6/10, timeline, medicines with one unclear, allergies not mentioned, patient's questions"></div>
+      <div class="phone r" style="--i:2; width:262px"><img src="deck/recap.png" alt="Family recap page in Hindi with audio player, to-do list and a Telegram reminder button"></div>
+      <div class="callouts grow">
+        <div class="callout r" style="--i:3"><b>Card ready in ~5 s</b><span>after the patient finishes (median of 11 live runs)</span></div>
+        <div class="callout r" style="--i:4; border-color:var(--amber)"><b>Unclear stays unclear</b><span>A guessed medicine shows the patient's exact words; missing facts say "Not mentioned".</span></div>
+        <div class="callout r" style="--i:5; border-color:var(--x)"><b>Danger cases on top</b><span>and searchable by name, token, complaint or medicine</span></div>
+        <div class="callout r" style="--i:6; border-color:var(--f)"><b>Family recap after Confirm</b><span>QR code → recap and voice note in the patient's language, dose reminders on Telegram</span></div>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"><span>Screens from the Haal app with sample data.</span></footer>
+</section>
+
+<!-- 6 · Process flow -->
+<section class="slide" aria-roledescription="slide" aria-label="One visit, start to finish">
+  <header class="band"><span class="mark"><b>हाल</b> · Haal</span><span class="kicker">How a visit flows</span><span class="tok">#06</span></header>
+  <div class="body" style="gap:16px">
+    <h2 class="title r">One clinic visit, start to finish</h2>
+    <div class="lanes r" style="--i:1">
+      <div></div>
+      <div class="ph" style="grid-column:2 / 7">In the queue</div>
+      <div class="ph" style="grid-column:7 / 9">With the doctor</div>
+      <div class="ph" style="grid-column:9 / 11">After the visit</div>
+
+      <div class="lane" style="grid-row:2; background:var(--p-bg); color:var(--p)"><span class="ico" style="background:var(--p); width:34px; height:34px"><svg style="width:18px;height:18px"><use href="#i-mic"/></svg></span>Patient</div>
+      <div class="laneBg" style="grid-row:2; background:var(--p-bg)"></div>
+      <div class="lane" style="grid-row:3; background:var(--a-bg); color:var(--a)"><span class="ico" style="background:var(--a); width:34px; height:34px"><svg style="width:18px;height:18px"><use href="#i-bot"/></svg></span>Haal agent</div>
+      <div class="laneBg" style="grid-row:3; background:var(--a-bg)"></div>
+      <div class="lane" style="grid-row:4; background:var(--d-bg); color:var(--d)"><span class="ico" style="background:var(--d); width:34px; height:34px"><svg style="width:18px;height:18px"><use href="#i-doc"/></svg></span>Doctor &amp; staff</div>
+      <div class="laneBg" style="grid-row:4; background:var(--d-bg)"></div>
+      <div class="lane" style="grid-row:5; background:var(--f-bg); color:var(--f)"><span class="ico" style="background:var(--f); width:34px; height:34px"><svg style="width:18px;height:18px"><use href="#i-fam"/></svg></span>Family</div>
+      <div class="laneBg" style="grid-row:5; background:var(--f-bg)"></div>
+
+      <div class="step" style="grid-row:2; grid-column:2; border-color:var(--p)"><span class="k" style="background:var(--p)">1</span>Taps their language</div>
+      <div class="step" style="grid-row:2; grid-column:3; border-color:var(--p)"><span class="k" style="background:var(--p)">2</span>Tells the story, any mix</div>
+      <div class="step" style="grid-row:3; grid-column:4; border-color:var(--a)"><span class="k" style="background:var(--a)">3</span>Listens, reads back, ≤ 3 follow-ups</div>
+      <div class="step" style="grid-row:3; grid-column:5; border-color:var(--x)"><span class="k" style="background:var(--x)">4</span>Danger rules on every phrase</div>
+      <div class="step dg" style="grid-row:2; grid-column:5">If yes: red screen, "call 108 / 112"</div>
+      <div class="step dg" style="grid-row:4; grid-column:5">Staff alerted, patient on top of queue</div>
+      <div class="step" style="grid-row:3; grid-column:6; border-color:var(--a)"><span class="k" style="background:var(--a)">5</span>Builds the English card</div>
+      <div class="step" style="grid-row:4; grid-column:7; border-color:var(--d)"><span class="k" style="background:var(--d)">6</span>Reads card, consults</div>
+      <div class="step" style="grid-row:4; grid-column:8; border-color:var(--d)"><span class="k" style="background:var(--d)">7</span>Types advice, taps Confirm</div>
+      <div class="step" style="grid-row:3; grid-column:9; border-color:var(--a)"><span class="k" style="background:var(--a)">8</span>Checks numbers; recap, voice note, reminders, FHIR</div>
+      <div class="step" style="grid-row:2; grid-column:10; border-color:var(--p)"><span class="k" style="background:var(--p)">9</span>Hears the advice in own language</div>
+      <div class="step" style="grid-row:5; grid-column:10; border-color:var(--f)"><span class="k" style="background:var(--f)">9</span>Scans QR; reminders on Telegram</div>
+    </div>
+    <p class="rules r" style="--i:2"><b>Rules:</b> the patient never reads or types · danger checks run on every phrase, without the AI · nothing reaches the family until the doctor confirms</p>
+  </div>
+  <footer class="foot"></footer>
+</section>
+
+<!-- 7 · Safety -->
+<section class="slide" aria-roledescription="slide" aria-label="Safety by design">
+  <header class="band"><span class="mark"><b>हाल</b> · Haal</span><span class="kicker">Safety by design</span><span class="tok">#07</span></header>
+  <div class="body">
+    <h2 class="title r">Rules where it matters. The doctor stays in charge.</h2>
+    <div class="main">
+    <div class="cols3">
+      <div class="col r" style="--i:1; background:var(--a-bg); color:#1e3a8a"><h3>Does on its own</h3><ul><li>Listens and reads the story back</li><li>Asks up to 3 follow-up questions</li><li>Builds the doctor card</li><li>Writes the recap and reminders</li></ul></div>
+      <div class="col r" style="--i:2; background:var(--amber-bg); color:#713f12"><h3>Asks a human</h3><ul><li>The doctor confirms every recap before it goes out</li><li>An unclear medicine goes to the doctor with the patient's words</li><li>Danger signs alert clinic staff</li></ul></div>
+      <div class="col r" style="--i:3; background:var(--x-bg); color:#7f1d1d"><h3>Never</h3><ul><li>Diagnoses</li><li>Suggests or changes medicines</li><li>Guesses a missing detail</li><li>Sends a dose the doctor didn't write</li></ul></div>
+    </div>
+    <div class="guards">
+      <div class="card guard r" style="--i:4"><h4><span class="ico" style="background:var(--x); width:34px; height:34px"><svg style="width:18px;height:18px"><use href="#i-alert"/></svg></span>Danger rules</h4><p>Fixed phrases in all six languages, checked on every piece of transcript as it arrives, independent of the AI.</p><code>checkDanger · server.ts</code></div>
+      <div class="card guard r" style="--i:5"><h4><span class="ico" style="background:var(--d); width:34px; height:34px"><svg style="width:18px;height:18px"><use href="#i-shield"/></svg></span>Grounded card</h4><p>Each medicine must match words the patient actually said, or it is marked "?" for the doctor.</p><code>ground · haal.ts</code></div>
+      <div class="card guard r" style="--i:6"><h4><span class="ico" style="background:var(--f); width:34px; height:34px"><svg style="width:18px;height:18px"><use href="#i-hash"/></svg></span>Number check</h4><p>If the recap holds any number (dose, days, count) not in the doctor's advice, nothing is sent.</p><code>unsupportedNumbers · confirm</code></div>
+      <div class="card guard r" style="--i:7"><h4><span class="ico" style="background:var(--a); width:34px; height:34px"><svg style="width:18px;height:18px"><use href="#i-back"/></svg></span>Fails visibly</h4><p>Silence or an AI failure shows the doctor the patient's own words, never a blank card. A double click can't send twice.</p><code>finish · claimVisit</code></div>
+    </div>
+    </div>
+  </div>
+  <footer class="foot"><span>Data: visits auto-delete after 30 days; the family page shows only the recap, never the transcript or card.</span></footer>
+</section>
+
+<!-- 8 · Proof -->
+<section class="slide" aria-roledescription="slide" aria-label="Tested on the live service">
+  <header class="band"><span class="mark"><b>हाल</b> · Haal</span><span class="kicker">Proof it works</span><span class="tok">#08</span></header>
+  <div class="body">
+    <h2 class="title r">Tested end to end against the live service, in six languages</h2>
+    <div class="row" style="gap:44px; align-items:center; flex:1; padding-bottom:18px">
+      <div class="r" style="--i:1; width:380px; flex:none">
+        <div class="big">54</div>
+        <p style="font-size:24px; font-weight:700; margin-top:10px">end-to-end checks on the deployed app</p>
+        <p style="font-size:18px; color:var(--ink2); line-height:1.45; margin-top:12px">53 passed on the first run. The one failure (the FHIR record id was saved as "filed") was fixed and re-verified. Plus 16 unit tests on the safety rules.</p>
+      </div>
+      <div class="grow" style="display:flex; flex-direction:column; gap:22px">
+        <div class="bars r" style="--i:2">
+          <div class="bar"><span>Intake</span><span class="t" style="width:100%; background:var(--a)"></span><span class="v">23</span></div>
+          <div class="bar"><span>Confirm</span><span class="t" style="width:56.5%; background:var(--d)"></span><span class="v">13</span></div>
+          <div class="bar"><span>Access</span><span class="t" style="width:39.1%; background:var(--night)"></span><span class="v">9</span></div>
+          <div class="bar"><span>Family</span><span class="t" style="width:30.4%; background:var(--f)"></span><span class="v">7</span></div>
+          <div class="bar"><span>Clinic</span><span class="t" style="width:8.7%; background:var(--p)"></span><span class="v">2</span></div>
+        </div>
+        <div class="tags r" style="--i:3">
+          <span class="chip" lang="hi">हिन्दी</span><span class="chip" lang="mr">मराठी</span><span class="chip" lang="bn">বাংলা</span><span class="chip" lang="ta">தமிழ்</span><span class="chip" lang="te">తెలుగు</span><span class="chip">English</span>
+          <span class="chip">self-correction</span><span class="chip">Hinglish medicine names</span><span class="chip">family member speaking</span><span class="chip">silence → no blank card</span>
+          <span class="chip dg">chest pain caught in Hindi and Tamil</span><span class="chip">wrong keys and forged tokens refused</span><span class="chip">double Confirm → one send</span>
+        </div>
+      </div>
+      <div class="r" style="--i:4; width:330px; flex:none; display:flex; flex-direction:column; gap:16px">
+        <div class="card metric"><div class="n" style="color:var(--a)">~5 s</div><div class="l">from "Done" to the doctor's card (median of 11 runs, 4.4 to 7.2 s)</div></div>
+        <div class="card metric"><div class="n" style="color:var(--f)">~25 s</div><div class="l">from Confirm to recap, voice note, 10 reminders and a FHIR record</div></div>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"><span>Test patients were synthetic voices (Gemini TTS) streamed into the live socket as 16 kHz audio. Not yet tested with real patients.</span></footer>
+</section>
+
+<!-- 9 · Architecture -->
+<section class="slide" aria-roledescription="slide" aria-label="Architecture">
+  <header class="band"><span class="mark"><b>हाल</b> · Haal</span><span class="kicker">Architecture</span><span class="tok">#09</span></header>
+  <div class="body" style="gap:16px">
+    <h2 class="title r">Built on Gemini and Google Cloud, data kept in Mumbai</h2>
+    <div class="arch r" style="--i:1">
+      <div class="archCol"><h5>USERS</h5>
+        <div class="who2" style="background:var(--p-bg); color:var(--p)"><span class="ico" style="background:var(--p)"><svg><use href="#i-mic"/></svg></span>Patient</div>
+        <div class="who2" style="background:var(--d-bg); color:var(--d)"><span class="ico" style="background:var(--d)"><svg><use href="#i-doc"/></svg></span>Doctor &amp; staff</div>
+        <div class="who2" style="background:var(--f-bg); color:var(--f)"><span class="ico" style="background:var(--f)"><svg><use href="#i-fam"/></svg></span>Family</div>
+      </div>
+      <div class="link"><svg width="22" height="22"><use href="#i-right"/></svg><svg width="22" height="22"><use href="#i-right"/></svg><svg width="22" height="22"><use href="#i-right"/></svg></div>
+      <div class="archCol"><h5>SCREENS</h5>
+        <div class="chan" style="border-color:var(--p)"><b>Clinic tablet</b>patient page; voice over a WebSocket, kiosk key</div>
+        <div class="chan" style="border-color:var(--d)"><b>Clinic screen</b>queue, card, Confirm; clinic passcode</div>
+        <div class="chan" style="border-color:var(--f)"><b>QR recap page + Telegram bot</b>family opts in by tapping Start</div>
+      </div>
+      <div class="link"><svg width="22" height="22"><use href="#i-right"/></svg><svg width="22" height="22"><use href="#i-right"/></svg><svg width="22" height="22"><use href="#i-right"/></svg></div>
+      <div class="cloud"><h5>GOOGLE CLOUD · CLOUD RUN asia-south1 (MUMBAI)</h5>
+        <div class="box run"><b>Haal server: Next.js + WebSocket relay to Gemini Live</b>Browser never holds Google credentials. Session, idle and audio-rate caps.</div>
+        <div class="box rule"><b style="color:var(--x)">Danger-sign rules (no AI)</b>run on every transcript chunk inside the relay</div>
+        <div class="gem">
+          <div class="box"><b>Gemini 3.8 Live</b>voice in, voice out, live transcription</div>
+          <div class="box"><b>Gemini 3.5 Flash</b>card and recap as schema-checked JSON</div>
+          <div class="box"><b>Gemini 3.1 Flash TTS</b>slow, clear recap voice note</div>
+        </div>
+        <p class="sm" style="margin-top:auto">All three through Vertex AI on the service account.</p>
+      </div>
+      <div class="link"><svg width="22" height="22"><use href="#i-right"/></svg><svg width="22" height="22"><use href="#i-right"/></svg></div>
+      <div class="archCol" style="gap:9px"><h5>DATA &amp; INTEGRATIONS (MUMBAI)</h5>
+        <div class="data"><b>Firestore</b> · visits, deleted after 30 days</div>
+        <div class="data"><b>Cloud Storage</b> · voice notes, 7-day signed links</div>
+        <div class="data"><b>Cloud Tasks</b> · dose reminders, signed requests</div>
+        <div class="data"><b>Cloud Healthcare API</b> · FHIR R4 Patient, Encounter, Composition with ABHA number</div>
+        <div class="data"><b>Secret Manager</b> · passcode, kiosk key, bot secrets</div>
+        <div class="data"><b>Telegram Bot API</b> · recap and reminders, free</div>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"><span>Stored data stays in asia-south1. Gemini Live runs in us-central1; patient audio is not stored. The public address serves only the patient page; clinic and recap traffic goes straight to Cloud Run.</span></footer>
+</section>
+
+<!-- 10 · Different -->
+<section class="slide" aria-roledescription="slide" aria-label="What makes Haal different">
+  <header class="band"><span class="mark"><b>हाल</b> · Haal</span><span class="kicker">Why Haal</span><span class="tok">#10</span></header>
+  <div class="body">
+    <h2 class="title r">What makes Haal different</h2>
+    <div class="row" style="gap:36px; align-items:center; flex:1; padding-bottom:18px">
+      <div class="grow r" style="--i:1">
+        <table class="cmp">
+          <thead><tr><th></th><th>Memory + old papers</th><th>Forms &amp; health apps</th><th>Text chatbots</th><th>Haal</th></tr></thead>
+          <tbody>
+            <tr><td>No reading or typing needed</td><td class="pt">Partly</td><td class="n0">✗</td><td class="n0">✗</td><td class="y">✓</td></tr>
+            <tr><td>Regional languages and code-mixing</td><td class="pt">Partly</td><td class="n0">✗</td><td class="pt">Partly</td><td class="y">✓</td></tr>
+            <tr><td>Captures the story as people tell it</td><td class="n0">✗</td><td class="n0">✗</td><td class="pt">Partly</td><td class="y">✓</td></tr>
+            <tr><td>Doctor-ready summary in seconds</td><td class="n0">✗</td><td class="pt">Partly</td><td class="n0">✗</td><td class="y">✓</td></tr>
+            <tr><td>Danger signs caught while they talk</td><td class="n0">✗</td><td class="n0">✗</td><td class="pt">Partly</td><td class="y">✓</td></tr>
+            <tr><td>Acts after the visit (recap, reminders, family)</td><td class="n0">✗</td><td class="pt">Partly</td><td class="n0">✗</td><td class="y">✓</td></tr>
+          </tbody>
+        </table>
+        <p class="sm" style="margin-top:10px">✓ yes · Partly = only some of the time · ✗ no</p>
+      </div>
+      <div class="usp r" style="--i:2">
+        <h3>Why it works</h3>
+        <div class="it"><span class="ico" style="background:var(--p)"><svg><use href="#i-mic"/></svg></span><div><b>Voice in, voice out</b><p>The patient never reads or types. Only the doctor reads text.</p></div></div>
+        <div class="it"><span class="ico" style="background:var(--a)"><svg><use href="#i-bot"/></svg></span><div><b>An agent, not a chatbot</b><p>It runs intake, safety checks, records and follow-up on its own, and brings the doctor only what needs judgement.</p></div></div>
+        <div class="it"><span class="ico" style="background:var(--d)"><svg><use href="#i-shield"/></svg></span><div><b>Grounded and safe</b><p>Every medicine links to the patient's words; gaps say "Not mentioned"; alerts come from fixed rules.</p></div></div>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"></footer>
+</section>
+
+<!-- 11 · Pilot + cost -->
+<section class="slide" aria-roledescription="slide" aria-label="Pilot and cost">
+  <header class="band"><span class="mark"><b>हाल</b> · Haal</span><span class="kicker">Pilot and cost</span><span class="tok">#11</span></header>
+  <div class="body">
+    <h2 class="title r">A two-week pilot: one clinic, about 100 patients</h2>
+    <div class="row" style="gap:40px; align-items:center; flex:1; padding-bottom:18px">
+      <div class="grow">
+        <p class="lede r" style="--i:1; margin-bottom:18px">Chronic patients (diabetes, high blood pressure) who come back every month. We'll know it works if:</p>
+        <div class="measures">
+          <div class="card measure r" style="--i:2"><span class="ico" style="background:var(--d)"><svg><use href="#i-doc"/></svg></span><div><b>Doctors read the card</b><span>in 70%+ of visits; it is built for a 30-second read</span></div></div>
+          <div class="card measure r" style="--i:3"><span class="ico" style="background:var(--p)"><svg><use href="#i-chat"/></svg></span><div><b>Patients' concerns get raised</b><span>their top questions come up in the consultation</span></div></div>
+          <div class="card measure r" style="--i:4"><span class="ico" style="background:var(--f)"><svg><use href="#i-check"/></svg></span><div><b>Doses repeated correctly</b><span>by the patient or family a day later</span></div></div>
+          <div class="card measure r" style="--i:5"><span class="ico" style="background:var(--a)"><svg><use href="#i-back"/></svg></span><div><b>Patients come back to Haal</b><span>and use it again at their next visit</span></div></div>
+        </div>
+      </div>
+      <div class="card r" style="--i:3; width:560px; flex:none; padding:24px 28px">
+        <div style="display:flex; align-items:baseline; gap:14px"><span style="font-family:var(--head); font-weight:800; font-size:64px; color:var(--d); letter-spacing:-.03em">≈ $0.09</span><span style="font-size:20px; color:var(--ink2)">per visit, all in</span></div>
+        <table class="cost" style="margin-top:12px">
+          <tr><td>Gemini voice: Live intake (~5 min in, ~3 min out) + recap voice note</td><td>~$0.08</td></tr>
+          <tr><td>Doctor card + recap (Gemini Flash)</td><td>&lt; $0.01</td></tr>
+          <tr><td>Telegram recap and reminders</td><td>$0</td></tr>
+          <tr><td>Cloud Run, Firestore, Storage, Tasks at pilot scale</td><td>~$0</td></tr>
+          <tr class="tot"><td>Two-week pilot, ~200 visits, incl. FHIR store</td><td>&lt; $25</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <footer class="foot"><span>Estimates from list prices (Gemini 3.8 Live at $0.005/min audio in, $0.018/min out); not yet measured on a bill. Excludes devices and team time. Telegram replaced paid WhatsApp messages.</span></footer>
+</section>
+
+<!-- 12 · Roadmap -->
+<section class="slide" aria-roledescription="slide" aria-label="Roadmap">
+  <header class="band"><span class="mark"><b>हाल</b> · Haal</span><span class="kicker">What's next</span><span class="tok">#12</span></header>
+  <div class="body">
+    <h2 class="title r">Live today. A pilot next.</h2>
+    <div class="main">
+    <div class="chev r" style="--i:1">
+      <div style="background:var(--p)"><h3>Now</h3><p>Live on Cloud Run: six languages, danger alerts, doctor card, clinic queue with search, spoken recap, Telegram reminders, FHIR record.</p></div>
+      <div style="background:var(--a)"><h3>Next</h3><p>Two-week pilot in one clinic. Native speakers review the danger phrases and prompts. A sign-in for each doctor.</p></div>
+      <div style="background:var(--d)"><h3>Later</h3><p>Link records to the patient's ABHA through ABDM. WhatsApp once business verification is done. Works on weak networks.</p></div>
+      <div style="background:var(--f)"><h3>Scale</h3><p>More languages (Bhojpuri, Gujarati, Kannada, Malayalam), many clinics, and partners in diabetes NGOs and state health programmes.</p></div>
+    </div>
+    <h3 class="r" style="--i:2; font-family:var(--head); font-size:26px; margin-bottom:-12px">Before real patients, we will</h3>
+    <div class="todo r" style="--i:3">
+      <div class="card"><span class="box2"></span>Have native speakers check every danger phrase and patient-facing line</div>
+      <div class="card"><span class="box2"></span>Replace the shared clinic passcode with a sign-in for each doctor</div>
+      <div class="card"><span class="box2"></span>Issue a fresh Telegram bot token for the pilot</div>
+      <div class="card"><span class="box2"></span>Add a consent step and review data handling against the DPDP Act</div>
+    </div>
+    </div>
+  </div>
+  <footer class="foot"></footer>
+</section>
+
+<!-- 13 · Close -->
+<section class="slide dark" aria-roledescription="slide" aria-label="Thank you">
+  <div class="s-close">
+    <div class="scripts" aria-hidden="true"><span lang="hi">हाल</span><span lang="bn">হাল</span><span lang="ta">ஹால்</span><span lang="te">హాల్</span></div>
+    <h2 class="r">Every patient deserves to be heard, <em>in their own language.</em></h2>
+    <p class="r" style="--i:1">Speak your story. Your doctor hears all of it.</p>
+    <div class="links r" style="--i:2">
+      <span class="chip">github.com/psood708/haal</span>
+      <span class="chip">Team HAAL · Parth</span>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<div class="progress" id="progress"></div>
+<nav class="nav" aria-label="Slide navigation">
+  <button id="prev" aria-label="Previous slide">‹</button>
+  <span id="count" aria-live="polite"></span>
+  <button id="next" aria-label="Next slide">›</button>
+</nav>
+
+<script>
+// Presentation controller: keyboard, wheel, touch, buttons, #n deep links. Scales the 1600x900 canvas to the window.
+class Deck {
+  constructor() {
+    this.slides = [...document.querySelectorAll('.slide')];
+    this.i = Math.min(Math.max(parseInt(location.hash.slice(1), 10) - 1 || 0, 0), this.slides.length - 1);
+    this.lock = 0;
+    addEventListener('resize', () => this.fit());
+    addEventListener('keydown', (e) => {
+      if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key) && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.go(this.i + 1); }
+      if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); this.go(this.i - 1); }
+      if (e.key === 'Home') this.go(0);
+      if (e.key === 'End') this.go(this.slides.length - 1);
+    });
+    addEventListener('wheel', (e) => {
+      if (Date.now() < this.lock || Math.abs(e.deltaY) < 20) return;
+      this.lock = Date.now() + 700; // one slide per wheel gesture
+      this.go(this.i + Math.sign(e.deltaY));
+    }, { passive: true });
+    let x0 = null, y0 = null;
+    addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    addEventListener('touchend', (e) => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > 40) this.go(this.i + (Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : -1) : (dy < 0 ? 1 : -1)));
+      x0 = null;
+    });
+    document.getElementById('prev').onclick = () => this.go(this.i - 1);
+    document.getElementById('next').onclick = () => this.go(this.i + 1);
+    addEventListener('hashchange', () => this.go(parseInt(location.hash.slice(1), 10) - 1 || 0));
+    this.fit();
+    this.go(this.i);
+  }
+  fit() { document.documentElement.style.setProperty('--s', Math.min(innerWidth / 1600, innerHeight / 900)); }
+  go(n) {
+    n = Math.min(Math.max(n, 0), this.slides.length - 1);
+    this.slides.forEach((s, k) => { s.classList.toggle('active', k === n); s.setAttribute('aria-hidden', k !== n); });
+    this.i = n;
+    if (location.hash !== `#${n + 1}`) history.replaceState(null, '', `#${n + 1}`);
+    document.getElementById('count').textContent = `${n + 1} / ${this.slides.length}`;
+    document.getElementById('progress').style.width = `${((n + 1) / this.slides.length) * 100}%`;
+  }
+}
+new Deck();
+</script>
+</body>
+</html>
