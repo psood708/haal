@@ -107,7 +107,7 @@ Open `http://localhost:3123/?k=<KIOSK_KEY>` once to set up the browser, then `ht
 
 The patient page opens its voice connection at `NEXT_PUBLIC_LIVE_HOST` in the `Dockerfile`. If your Cloud Run URL is different, change it there first. It lets the page also work behind the `haal-live.vercel.app` proxy, since Vercel can't carry WebSockets.
 
-The proxy is `vercel/vercel.json` (every path rewritten to Cloud Run). Change its URL with your Cloud Run URL, then deploy it with `cd vercel && vercel deploy --prod --yes`.
+The proxy is `vercel/vercel.json`: the patient page is served through Vercel, while `/clinic`, `/v/<id>` and `/api/*` redirect to Cloud Run, so transcripts, recaps and ABHA numbers never pass through Vercel. Change its URL with your Cloud Run URL, then deploy it with `cd vercel && vercel deploy --prod --yes`.
 
 First deploy (sets everything):
 
@@ -115,7 +115,7 @@ First deploy (sets everything):
 gcloud run deploy haal --source . --region asia-south1 --quiet \
   --service-account haal-run@haal-gemini-2026.iam.gserviceaccount.com \
   --max-instances 2 --concurrency 10 --timeout 900 --session-affinity --memory 1Gi --allow-unauthenticated \
-  --set-env-vars GOOGLE_CLOUD_PROJECT=haal-gemini-2026,LIVE_LOCATION=us-central1,DATA_REGION=asia-south1,AUDIO_BUCKET=haal-gemini-2026-recaps,TASKS_QUEUE=haal-reminders,TASKS_SA=haal-run@haal-gemini-2026.iam.gserviceaccount.com,FHIR_DATASET=haal,FHIR_STORE=haal-fhir,PUBLIC_URL=https://haal-414957547511.asia-south1.run.app,DEMO_REMINDER_MINUTES=2 \
+  --set-env-vars GOOGLE_CLOUD_PROJECT=haal-gemini-2026,LIVE_LOCATION=us-central1,DATA_REGION=asia-south1,AUDIO_BUCKET=haal-gemini-2026-recaps,TASKS_QUEUE=haal-reminders,TASKS_SA=haal-run@haal-gemini-2026.iam.gserviceaccount.com,FHIR_DATASET=haal,FHIR_STORE=haal-fhir,PUBLIC_URL=https://haal-414957547511.asia-south1.run.app \
   --set-secrets CLINIC_PASSCODE=clinic-passcode:latest,KIOSK_KEY=kiosk-key:latest
 ```
 
@@ -127,7 +127,7 @@ Every later deploy (keeps all settings above):
 gcloud run deploy haal --source . --region asia-south1 --quiet
 ```
 
-`DEMO_REMINDER_MINUTES=2` adds one extra reminder 2 minutes after confirming, so a demo audience sees one arrive. Remove it for real use.
+For a demo only: `gcloud run services update haal --region asia-south1 --update-env-vars DEMO_REMINDER_MINUTES=2` adds one extra reminder 2 minutes after confirming, so the audience sees one arrive. Remove it (`--remove-env-vars DEMO_REMINDER_MINUTES`) before real patients: it repeats a dose reminder.
 
 ## 7. Use it
 

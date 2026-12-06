@@ -1,4 +1,9 @@
 {
+  "redirects": [
+    { "source": "/clinic", "destination": "https://haal-414957547511.asia-south1.run.app/clinic", "permanent": false },
+    { "source": "/v/:path*", "destination": "https://haal-414957547511.asia-south1.run.app/v/:path*", "permanent": false },
+    { "source": "/api/:path*", "destination": "https://haal-414957547511.asia-south1.run.app/api/:path*", "permanent": false }
+  ],
   "rewrites": [
     { "source": "/(.*)", "destination": "https://haal-414957547511.asia-south1.run.app/$1" }
   ]

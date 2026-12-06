@@ -22,9 +22,11 @@ ok gcloud healthcare datasets create haal --location="$REGION"
 ok gcloud healthcare fhir-stores create haal-fhir --dataset=haal --location="$REGION" --version=R4
 
 ok gcloud iam service-accounts create haal-run --display-name="Haal Cloud Run"
-for role in aiplatform.user datastore.user storage.objectAdmin cloudtasks.enqueuer healthcare.fhirResourceEditor secretmanager.secretAccessor; do
+for role in aiplatform.user datastore.user cloudtasks.enqueuer healthcare.fhirResourceEditor secretmanager.secretAccessor; do
   gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:$SA" --role="roles/$role" --condition=None >/dev/null
 done
+# Voice notes: object access on the recap bucket only, not every bucket in the project (Cloud Run keeps deploy sources in one).
+gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" --member="serviceAccount:$SA" --role=roles/storage.objectAdmin >/dev/null
 # Cloud Tasks mints OIDC tokens as this SA, and signed audio URLs need signBlob: grant both on the SA itself only.
 # Never project-wide: that would let the app act as any service account in the project.
 gcloud iam service-accounts add-iam-policy-binding "$SA" --member="serviceAccount:$SA" --role=roles/iam.serviceAccountUser >/dev/null
